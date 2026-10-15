@@ -1,0 +1,8 @@
+{
+  "prompt": "{\"high_level_description\":\"A minimalist coffee shop logo on a cream background, the word \\\"CAMPFIRE\\\" in a warm serif typeface beneath a small flame icon\",\"style_description\":{\"aesthetics\":\"clean, minimal, flat vector\",\"lighting\":\"flat, even\",\"medium\":\"digital vector graphic\",\"art_style\":\"minimalist logo design\",\"color_palette\":[\"#F4EBD9\",\"#C2410C\",\"#3F2A1D\"]},\"compositional_deconstruction\":{\"background\":\"plain cream backdrop\",\"elements\":[{\"type\":\"obj\",\"desc\":\"a small stylized orange flame icon, centered\"},{\"type\":\"text\",\"text\":\"CAMPFIRE\",\"desc\":\"dark brown serif lettering centered below the flame\"}]}}",
+  "magic_prompt": false,
+  "width": 1024,
+  "height": 1024,
+  "preset": "default_20",
+  "seed": 7
+}

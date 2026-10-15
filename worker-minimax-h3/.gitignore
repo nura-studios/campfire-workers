@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# IDE
+.idea
+
+.env
+
+# campfire-cli pack output, local test renders
+*.tar.gz
+*.mp4
+

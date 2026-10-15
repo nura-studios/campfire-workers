@@ -1,0 +1,49 @@
+[project]
+name = "qwen-image-21"
+version = "0.1.0"
+description = "Qwen-Image-2.1 Campfire worker: text-to-image and multi-reference image editing"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    # The worker SDK. [gpu] reports VRAM in /x/info.
+    "nura-campfire[gpu]",
+    # diffusers 0.41.0 is the first release with QwenImage21Pipeline;
+    # Qwen-Image-2.1 needs transformers >= 5.17 (Qwen3-VL text encoder).
+    "diffusers==0.41.0",
+    "transformers==5.19.0",
+    "accelerate>=1.14.0",
+    "huggingface-hub>=1.0",
+    "torch",
+    "torchvision",
+    "pillow>=11",
+]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qwen_image_21"]
+
+# cu128 wheels: Blackwell (RTX 5090, B200, RTX PRO 6000) needs them.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+# A directory of wheels for nura-campfire; the Dockerfile fills it from the
+# `wheels` build context.
+[[tool.uv.index]]
+name = "local-wheels"
+url = "/wheels"
+format = "flat"
+explicit = true
+
+[tool.uv.sources]
+nura-campfire = { index = "local-wheels" }
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]

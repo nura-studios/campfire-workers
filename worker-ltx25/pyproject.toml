@@ -1,0 +1,70 @@
+[project]
+name = "ltx25"
+version = "0.1.0"
+description = "LTX 2.5 Campfire worker: text-to-video / image-to-video with audio (distilled DiT: NVFP4 resident or bf16/fp8 block-streamed, RTX 5090 class)"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    # The worker SDK. [gpu] reports VRAM in /x/info.
+    "nura-campfire[gpu]",
+    "ltx-pipelines",
+    "ltx-core",
+    # NVFP4 kernels (nvfp4_cpp): prebuilt for sm_120a into wheels/ by
+    # scripts/build_kernels_wheel.sh (untracked) — see README and
+    # [tool.uv.sources] below.
+    "ltx-kernels",
+    # torch stack pinned to the versions upstream LTX-2 validated against (cu132).
+    # Index/source selection for torch, torchvision and torchaudio comes from the
+    # LTX-2 git workspace itself (uv merges its [tool.uv.sources]); declaring our
+    # own index here conflicts with it.
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    "torchaudio",
+    "huggingface-hub[hf_xet]>=0.34",
+    "pillow",
+    "numpy",
+]
+
+[dependency-groups]
+# Only needed to (re)build the ltx-kernels NVFP4 wheel locally — see README.
+kernels-build = [
+    "setuptools>=61",
+    "wheel",
+    "cuda-toolkit[nvcc,cccl]==13.2.*; sys_platform == 'linux'",
+    "nvidia-cuda-nvcc==13.2.*; sys_platform == 'linux'",
+    "nvidia-cuda-cccl==13.2.*; sys_platform == 'linux'",
+]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+default-groups = []
+# Mirrors the LTX-2 workspace: torch 2.13+cu132 pins nvidia-cudnn-cu13==9.20.0.48,
+# which omits libcudnn_engines_tensor_ir (CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH
+# at first SDPA). 9.24.0.43 ships it and matches torch 2.13 / cuDNN 9.24.
+override-dependencies = ["nvidia-cudnn-cu13==9.24.0.43; sys_platform == 'linux'"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ltx25"]
+
+# A directory of wheels for nura-campfire; the Dockerfile fills it from the
+# `wheels` build context.
+[[tool.uv.index]]
+name = "local-wheels"
+url = "/wheels"
+format = "flat"
+explicit = true
+
+[tool.uv.sources]
+nura-campfire = { index = "local-wheels" }
+# Relative path source (not `ltx-kernels @ {root:uri}/…`): uv locks a {root:uri}
+# dependency as an absolute host path, which does not exist anywhere else. The
+# Dockerfile puts the wheel it builds at this same path.
+ltx-kernels = { path = "wheels/ltx_kernels-1.4.1-cp312-cp312-linux_x86_64.whl" }
+# Official LTX-2 repo pinned at the rev the LTX-2.5 split checkpoints were validated with.
+ltx-pipelines = { git = "https://github.com/Lightricks/LTX-2.git", subdirectory = "packages/ltx-pipelines", rev = "2d6e71c88be37b55a2dd698c2dff447edfbe5898" }
+ltx-core = { git = "https://github.com/Lightricks/LTX-2.git", subdirectory = "packages/ltx-core", rev = "2d6e71c88be37b55a2dd698c2dff447edfbe5898" }

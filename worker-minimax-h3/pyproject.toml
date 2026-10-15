@@ -1,0 +1,89 @@
+[project]
+name = "minimaxh3"
+version = "0.1.0"
+description = "MiniMax-H3 Campfire worker: text / keyframe to video+audio on ComfyUI's engine (pruned int8-convrot or bf16 DiT, RTX 5090 class)"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    # The worker SDK. [gpu] reports VRAM in /x/info.
+    "nura-campfire[gpu]",
+    # torch cu132 stack: ComfyUI requires a cu130+ torch on 20-series and newer
+    # GPUs, and comfy-kitchen's INT8 / NVFP4 GEMM kernels dlopen libcublasLt.so.13.
+    # No torchaudio: ComfyUI's audio path (PyAV + torch) never imports it, and
+    # the cu132 build only exists on PyTorch's pre-release index.
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    # ComfyUI itself is not pip-installable (flat layout, no build backend); the
+    # Dockerfile bakes a checkout at the rev pinned in comfy_env.py into the
+    # image. These are its runtime dependencies (requirements.txt minus the
+    # frontend, workflow-templates and embedded-docs packages, which a headless
+    # engine never imports).
+    "torchsde",
+    "numpy>=1.25.0",
+    "einops",
+    # The ComfyUI profiles were validated on 5.18, diffusers-bf16 on 5.12.
+    "transformers>=5.12.1",
+    "tokenizers>=0.13.3",
+    "sentencepiece",
+    "safetensors>=0.4.2",
+    "aiohttp>=3.11.8",
+    "yarl>=1.18.0",
+    "pyyaml",
+    "pillow",
+    "scipy",
+    "tqdm",
+    "psutil",
+    "alembic",
+    "SQLAlchemy>=2.0.0",
+    "filelock",
+    "av>=17.0.0",
+    "comfy-kitchen==0.2.37",
+    "comfy-aimdo==0.5.5",
+    "requests",
+    "simpleeval>=1.0.0",
+    "blake3",
+    "kornia>=0.7.1",
+    "spandrel",
+    "pydantic~=2.0",
+    "pydantic-settings~=2.0",
+    "huggingface-hub[hf_xet]>=1.32",
+    # The diffusers-bf16 profile: the MiniMax-H3 modular pipeline (in diffusers
+    # since 0.40). `kernels` fetches the flash-attention 3 kernels for its
+    # `_flash_3_hub` attention backend.
+    "diffusers==0.41.0",
+    "accelerate>=1.14.0",
+    "kernels>=0.12",
+]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+# torch 2.13+cu132 pins nvidia-cudnn-cu13==9.20.0.48, which omits
+# libcudnn_engines_tensor_ir (CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH at the
+# first SDPA). 9.24.0.43 ships it and matches torch 2.13 / cuDNN 9.24.
+override-dependencies = ["nvidia-cudnn-cu13==9.24.0.43; sys_platform == 'linux'"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/minimaxh3"]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+# A directory of wheels for nura-campfire; the Dockerfile fills it from the
+# `wheels` build context.
+[[tool.uv.index]]
+name = "local-wheels"
+url = "/wheels"
+format = "flat"
+explicit = true
+
+[tool.uv.sources]
+nura-campfire = { index = "local-wheels" }
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]

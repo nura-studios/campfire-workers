@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.tar.gz
+*.mp4
+# built by the Dockerfile's kernels stage
+wheels/

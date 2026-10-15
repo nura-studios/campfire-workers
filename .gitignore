@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# IDE
+.idea
+
+.env
+
+# campfire-cli pack output, local test renders
+*.tar.gz
+*.mp4
+
+# The prebuilt ltx-kernels NVFP4 wheel (20 MB) is not tracked: build it with
+# scripts/build_kernels_wheel.sh before `uv sync` / `campfire-cli pack`.
+wheels/*.whl
