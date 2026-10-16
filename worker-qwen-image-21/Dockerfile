@@ -13,9 +13,6 @@
 # toolkit; the host's NVIDIA driver comes in through --gpus / CDI.
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
-# The local-wheels flat index in pyproject.toml.
-COPY --from=wheels . /wheels/
-
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
@@ -28,7 +25,7 @@ WORKDIR /app
 # checked in, uv resolves and writes one here.
 COPY pyproject.toml uv.lock* ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --no-dev --no-install-project --refresh-package nura-campfire
+    uv sync --no-dev --no-install-project
 
 # The worker: a small layer on top.
 COPY README.md test.json ./

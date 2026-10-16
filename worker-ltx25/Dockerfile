@@ -52,9 +52,6 @@ RUN uv build --wheel --no-build-isolation --python /venv/bin/python \
 # toolkit; the host's NVIDIA driver comes in through --gpus / CDI.
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
-# The local-wheels flat index in pyproject.toml.
-COPY --from=wheels . /wheels/
-
 # git: ltx-pipelines and ltx-core are git dependencies (pinned by rev).
 RUN apt-get update -qq && \
     apt-get install -qqy --no-install-recommends git && \
@@ -75,8 +72,7 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY --from=kernels /kernels/ ./wheels/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --no-dev --no-install-project \
-        --refresh-package nura-campfire --refresh-package ltx-kernels
+    uv sync --no-dev --no-install-project --refresh-package ltx-kernels
 
 # The kernels link the torch C++ ABI they were built against.
 RUN set -e; \

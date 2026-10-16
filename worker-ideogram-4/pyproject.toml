@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
     # The worker SDK. [gpu] reports VRAM in /x/info.
-    "nura-campfire[gpu]",
+    "nura-campfire[gpu]>=0.1.0",
     # diffusers 0.41.0 is the first release with Ideogram4Pipeline; its text
     # encoder is Qwen3-VL (transformers 5).
     "diffusers==0.41.0",
@@ -41,15 +41,6 @@ name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
-# A directory of wheels for nura-campfire; the Dockerfile fills it from the
-# `wheels` build context.
-[[tool.uv.index]]
-name = "local-wheels"
-url = "/wheels"
-format = "flat"
-explicit = true
-
 [tool.uv.sources]
-nura-campfire = { index = "local-wheels" }
 torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]

@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
     # The worker SDK. [gpu] reports VRAM in /x/info.
-    "nura-campfire[gpu]",
+    "nura-campfire[gpu]>=0.1.0",
     "ltx-pipelines",
     "ltx-core",
     # NVFP4 kernels (nvfp4_cpp): prebuilt for sm_120a into wheels/ by
@@ -51,16 +51,7 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/ltx25"]
 
-# A directory of wheels for nura-campfire; the Dockerfile fills it from the
-# `wheels` build context.
-[[tool.uv.index]]
-name = "local-wheels"
-url = "/wheels"
-format = "flat"
-explicit = true
-
 [tool.uv.sources]
-nura-campfire = { index = "local-wheels" }
 # Relative path source (not `ltx-kernels @ {root:uri}/…`): uv locks a {root:uri}
 # dependency as an absolute host path, which does not exist anywhere else. The
 # Dockerfile puts the wheel it builds at this same path.

@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
     # The worker SDK. [gpu] reports VRAM in /x/info.
-    "nura-campfire[gpu]",
+    "nura-campfire[gpu]>=0.1.0",
     # torch cu132 stack: ComfyUI requires a cu130+ torch on 20-series and newer
     # GPUs, and comfy-kitchen's INT8 / NVFP4 GEMM kernels dlopen libcublasLt.so.13.
     # No torchaudio: ComfyUI's audio path (PyAV + torch) never imports it, and
@@ -75,15 +75,6 @@ name = "pytorch-cu132"
 url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
-# A directory of wheels for nura-campfire; the Dockerfile fills it from the
-# `wheels` build context.
-[[tool.uv.index]]
-name = "local-wheels"
-url = "/wheels"
-format = "flat"
-explicit = true
-
 [tool.uv.sources]
-nura-campfire = { index = "local-wheels" }
 torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
