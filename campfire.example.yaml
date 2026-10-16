@@ -46,9 +46,9 @@ workers:
   #     - hf-cache:/root/.cache/huggingface   # model weights live here, not in the image
 
   # Qwen-Image-2.1 (worker-qwen-image-21): build it first with
-  #   docker build -t qwen-image-21:latest worker-qwen-image-21
+  #   docker buildx build --load -t worker-qwen-image-21:latest worker-qwen-image-21
   qwen-image-21:
-    image: qwen-image-21:latest
+    image: worker-qwen-image-21:latest
     pull_policy: never                  # built locally: never try to pull it
     description: Qwen-Image-2.1, bf16
     env:

@@ -101,7 +101,7 @@ The worker ships as one Docker image with its code and dependencies baked in,
 so nothing is installed at boot. Build from this directory:
 
 ```bash
-docker build -t ideogram-4:latest .
+docker buildx build --load -t worker-ideogram-4:latest .
 ```
 
 The dependencies (torch, diffusers, transformers, bitsandbytes,
@@ -114,7 +114,7 @@ every container and every rebuild reuses the one copy. Then list it in
 ```yaml
 workers:
   ideogram-4:
-    image: ideogram-4:latest          # or a registry tag you pushed
+    image: worker-ideogram-4:latest   # or a registry tag you pushed
     env:
       HF_TOKEN: hf_xxx                # an account that accepted the license
     volumes:

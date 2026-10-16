@@ -307,7 +307,7 @@ The worker ships as one Docker image with its code, dependencies and ComfyUI
 baked in, so nothing is installed at boot. Build from this directory:
 
 ```bash
-docker build -t minimax-h3:latest .
+docker buildx build --load -t worker-minimax-h3:latest .
 ```
 
 The ComfyUI checkout and the dependencies are cached layers keyed on the
@@ -320,7 +320,7 @@ container and every rebuild reuses the one copy. Then list it in
 ```yaml
 workers:
   minimax-h3:
-    image: minimax-h3:latest              # or a registry tag you pushed
+    image: worker-minimax-h3:latest         # or a registry tag you pushed
     env:
       # MINIMAX_H3_PROFILE: bf16          # int8-convrot (default) | bf16 | diffusers-bf16
     volumes:

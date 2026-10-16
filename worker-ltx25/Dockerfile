@@ -7,7 +7,7 @@
 #
 # Build from this directory:
 #
-#   docker build -t ltx25:latest .
+#   docker buildx build --load -t worker-ltx25:latest .
 #
 # Needs a host NVIDIA driver >= 580 (torch cu132) and, for the default nvfp4
 # profile, a consumer Blackwell GPU (sm_120a: RTX 50xx).

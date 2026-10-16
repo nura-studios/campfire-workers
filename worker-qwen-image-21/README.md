@@ -63,7 +63,7 @@ The worker ships as one Docker image with its code and dependencies baked in,
 so nothing is installed at boot. Build from this directory:
 
 ```bash
-docker build -t qwen-image-21:latest .
+docker buildx build --load -t worker-qwen-image-21:latest .
 ```
 
 The dependencies (torch, diffusers, transformers, nura-campfire) are their own
@@ -76,7 +76,7 @@ container and every rebuild reuses the one copy. Then list it in
 ```yaml
 workers:
   qwen-image-21:
-    image: qwen-image-21:latest       # or a registry tag you pushed
+    image: worker-qwen-image-21:latest      # or a registry tag you pushed
     env:
       HF_TOKEN: hf_xxx
       # QWEN_CPU_OFFLOAD: "1"          # on a 24-32 GB card

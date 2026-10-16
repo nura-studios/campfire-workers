@@ -1,7 +1,8 @@
 # campfire-workers
 
-GPU workers for [Campfire](https://github.com/nura-studios/inferno/tree/main/services/campfire),
-built on the [`nura-campfire`](https://pypi.org/project/nura-campfire/) SDK.
+GPU workers for Campfire, which runs models on your own GPUs and makes them
+available in Showcraft. They are built on the
+[`nura-campfire`](https://pypi.org/project/nura-campfire/) SDK.
 Each worker is one Docker image with its code and dependencies baked in.
 Model weights are not in the image: they download on first boot into a
 shared Hugging Face cache volume.
@@ -48,13 +49,13 @@ Pin the torch index your GPUs need (`cu128` here, for Blackwell) under
 ### worker.py
 
 Two classes. The **job** is a pydantic model: the request body, its
-validation, and the catalog entry Campfire publishes for the model:
+validation, and the catalog entry that tells Showcraft about the model:
 
 ```python
 from nura_campfire.catalog import CatalogJob, Display, ModelMeta
 
 class QwenImage21Job(CatalogJob):
-    __model__ = "qwen/qwen-image-2.1"          # the catalog model id clients ask for
+    __model__ = "qwen/qwen-image-2.1"          # the catalog model id
     __model_meta__ = ModelMeta(type="image", display=Display(name="Qwen Image 2.1", ...))
 
     prompt: str = Field(min_length=1, description="What to generate...")
@@ -124,7 +125,9 @@ Campfire needs only two things from the image: `/campfire/WORKER-META.json`
 and a `CMD` that serves the worker. It sets the port and the worker class
 through the environment.
 
-## Develop locally
+## Develop and test a worker
+
+A worker is an HTTP server on its own, so you can test it without Campfire:
 
 ```bash
 cd worker-qwen-image-21
@@ -133,48 +136,65 @@ uv run campfire-cli serve                     # http://127.0.0.1:7860
 curl -s -X POST localhost:7860/infer -d @test.json -o out.png
 ```
 
-`uv run python src/qwen_image_21/worker.py` runs the same request without
-the server.
+`POST /infer` takes the job as a flat JSON object, with the job model's
+fields at the top level (see `test.json`, and each worker's README for
+its fields). With no callback headers, the request waits for the job to
+finish and the response body is the result itself: here a PNG. A body
+that fails the job model's validation gets a 422 with the error, before
+anything runs.
+
+- To call one of the worker's `@campfire_function`s instead of `execute`,
+  name it in an `X-Inferno-Function-Name` header (for example
+  `generate_qwen_image`).
+- `GET /x/info` describes the worker, including VRAM with the `[gpu]`
+  extra. `GET /x/alive` is the health check.
+
+`uv run python src/qwen_image_21/worker.py` runs `test.json` without the
+server. It's the quickest loop while working on the model code.
+
+Test the built image the same way before handing it to Campfire:
+
+```bash
+docker run --rm --gpus all -p 7860:7860 \
+  -v hf-cache:/root/.cache/huggingface \
+  worker-qwen-image-21:latest
+```
+
+(with Podman, `--device nvidia.com/gpu=all` in place of `--gpus all`).
 
 ## Run it under Campfire
 
-1. **Build the worker image** (and Campfire's own, from the
-   [inferno](https://github.com/nura-studios/inferno) repository root):
+1. **Build the worker image**:
 
    ```bash
-   docker build -t qwen-image-21:latest worker-qwen-image-21
-   docker build -f services/campfire/Dockerfile -t campfire .   # in inferno/
+   docker buildx build --load -t worker-qwen-image-21:latest worker-qwen-image-21
    ```
 
-2. **Configure.** Copy `campfire.example.yaml` to `campfire.yaml`. The
-   example already defines the `qwen-image-21` worker and runs it in the
-   `gpu0` group. Add an `HF_TOKEN` if you have one, and set
-   `QWEN_CPU_OFFLOAD: "1"` on a 24-32 GB card.
+   `--load` puts the image in the engine's image store. Plain Docker Engine
+   does that anyway, but a buildx builder with the `docker-container` driver
+   (the usual setup with Podman) otherwise keeps the result to itself, and
+   Campfire can't find the image.
+
+2. **Configure.** Copy campfire.example.yaml to campfire.yaml.
+   Add your Showcraft Local Models API key.
+
+   The example already defines the `qwen-image-21` worker and runs
+   it in the `gpu0` group. Add an `HF_TOKEN` if you have one,
+   and set `QWEN_CPU_OFFLOAD: "0"` if you have >32GB VRAM.
 
 3. **Start Campfire**:
 
    ```bash
    docker compose up -d
-   docker exec campfire cat /data/api_key        # the generated API key
    ```
 
-   The dashboard is at http://localhost:3001. The worker starts on the
-   first request (or at boot with `prewarm: true`). The first start
+   Campfire registers itself with Showcraft, and the worker's models show
+   up there. The dashboard is at http://localhost:3001. A worker starts
+   when Showcraft sends it its first job (or at boot with `prewarm: true`). The first start
    downloads about 31 GB of weights into the `hf-cache` volume; later starts
    and rebuilds reuse them.
 
-4. **Send a request.** The API listens on port 8080 inside the `campfire`
-   network (reach it from outside through the private link; see Campfire's
-   README):
-
-   ```bash
-   docker run --rm --network campfire curlimages/curl -s \
-     -H "Authorization: Bearer $CAMPFIRE_API_KEY" \
-     -d '{"model": "qwen/qwen-image-2.1", "payload": {"prompt": "a red fox in snow"}}' \
-     http://campfire:8080/infer > fox.png
-   ```
-
-To redeploy, rebuild the tag. Campfire notices the new image ID within
+To redeploy a worker, rebuild the tag. Campfire notices the new image ID within
 seconds and rolls the worker's containers onto it.
 
 ## Adding a worker

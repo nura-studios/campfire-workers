@@ -20,3 +20,5 @@ dist/
 # The prebuilt ltx-kernels NVFP4 wheel (20 MB) is not tracked: build it with
 # scripts/build_kernels_wheel.sh before `uv sync` / `campfire-cli pack`.
 wheels/*.whl
+
+campfire.yaml

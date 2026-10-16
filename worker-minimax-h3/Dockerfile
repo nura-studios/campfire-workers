@@ -7,7 +7,7 @@
 #
 # Build from this directory:
 #
-#   docker build -t minimax-h3:latest .
+#   docker buildx build --load -t worker-minimax-h3:latest .
 #
 # Needs a host NVIDIA driver >= 580 (torch cu132). torch's cu132 wheels bundle
 # the CUDA runtime, so the base needs no CUDA toolkit; the driver comes in

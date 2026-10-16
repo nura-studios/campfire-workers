@@ -26,7 +26,7 @@ services:
       - campfire-data:/data
     networks:
       - campfire
-    restart: unless-stopped
+    restart: never # or unless-stopped
 
 networks:
   campfire:

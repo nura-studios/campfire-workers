@@ -7,7 +7,7 @@
 #
 # Build from this directory:
 #
-#   docker build -t ideogram-4:latest .
+#   docker buildx build --load -t worker-ideogram-4:latest .
 #
 # torch's cu128 wheels bundle the CUDA runtime, so the base needs no CUDA
 # toolkit; the host's NVIDIA driver comes in through --gpus / CDI.

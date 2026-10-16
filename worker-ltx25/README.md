@@ -242,7 +242,7 @@ The worker ships as one Docker image with its code, dependencies and the NVFP4
 kernels baked in, so nothing is installed at boot. Build from this directory:
 
 ```bash
-docker build -t ltx25:latest .
+docker buildx build --load -t worker-ltx25:latest .
 ```
 
 The kernel stage and the dependencies are cached layers keyed on their pins
@@ -255,7 +255,7 @@ every container and every rebuild reuses the one copy. Then list it in
 ```yaml
 workers:
   ltx25:
-    image: ltx25:latest                    # or a registry tag you pushed
+    image: worker-ltx25:latest              # or a registry tag you pushed
     env:
       HF_TOKEN: hf_xxx
       # DiT launch profile: nvfp4 (resident FP4, default) | bf16 | fp8 (block-streamed)
