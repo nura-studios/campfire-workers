@@ -28,7 +28,7 @@ worker-minimax-h3/
                                    Campfire imports; runnable on its own (python -m minimaxh3.inference)
   src/minimaxh3/diffusers_engine.py  MiniMaxH3DiffusersEngine (the diffusers-bf16 profile)
   src/minimaxh3/worker.py          MiniMaxH3Worker: request schema, file staging, progress,
-                                   catalog binding (nura/minimax-h3)
+                                   catalog binding (minimax/minimax-h3)
   test_t2v.json, test_i2v.json     requests for the __main__ smoke test
 ```
 
@@ -43,7 +43,7 @@ worker's `env:` (see [Launch profiles](#launch-profiles)):
 
 ## Request
 
-`POST /infer` with an `H3Job` (catalog model `nura/minimax-h3`):
+`POST /infer` with an `H3Job` (catalog model `minimax/minimax-h3`):
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -215,8 +215,6 @@ Env knobs:
 | **`diffusers-bf16`** | | |
 | `MINIMAX_H3_DIFFUSERS_ATTENTION` | `_flash_3_hub` | diffusers attention backend; flash-attention 3 from the hub (Hopper). `native` = SDPA, which is also the fallback |
 | `MINIMAX_H3_OFFLOAD_RESERVE` | `12GB` | VRAM the components manager keeps free |
-| **all** | | |
-| `MINIMAX_H3_WARMUP_GEN` | `0` | `1` runs a tiny generation at warm-up (fills the GPU before the first job) |
 
 ## Measured
 

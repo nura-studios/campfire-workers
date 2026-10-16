@@ -43,7 +43,7 @@ encoding. The caption used is logged.
 
 ## Request
 
-`POST /infer` with an `Ideogram4Job` (catalog model `ideogram-4`):
+`POST /infer` with an `Ideogram4Job` (catalog model `ideogram-ai/ideogram-4`):
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -78,7 +78,6 @@ smaller sizes.
 |---|---|---|
 | `HF_TOKEN` | – | Hugging Face token with access to the gated weights |
 | `IDEOGRAM_MODEL` | `ideogram-ai/ideogram-4-nf4-diffusers` | weights (id or path) |
-| `IDEOGRAM_WARMUP_RUN` | `0` | `1` runs a small generation at start-up, before reporting ready |
 
 ## Run locally
 

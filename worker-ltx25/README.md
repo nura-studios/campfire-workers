@@ -154,7 +154,6 @@ Env knobs (all read by `inference.py` into `LaunchConfig`):
 | `LTX25_VIDEO_VAE`, `LTX25_TRANSFORMER`, … | see `inference.py` | per-component file overrides inside `LTX25_REPO` |
 | `LTX25_LOCAL_DIR` | — | directory with the files at their repo-relative paths; skips the hub |
 | `LTX25_PROMPT_ENHANCER_ROOT` | — | HF dir of a generative Gemma; enables `enhance_prompt` |
-| `LTX25_WARMUP_GEN` | `0` | `1` runs a tiny generation at warm-up |
 | `LTX25_MAX_VIDEO_TOKENS` | `32640` | stage-2 token budget the schema enforces |
 
 ## Measured on an RTX 5090 (local, torch 2.13+cu132)

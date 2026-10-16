@@ -1,0 +1,36 @@
+# Runs campfire in a container
+#
+# The server needs the Docker socket to start worker containers, and the
+# deployments directory twice: mounted into itself (to read the registry) and
+# as a host path it can bind-mount into workers (CAMPFIRE_DEPLOYMENTS_SOURCE).
+#
+services:
+  campfire:
+    image: campfire:latest
+    container_name: campfire
+    hostname: campfire            # required
+    ports:
+      - "127.0.0.1:3001:3001"     # expose the dashboard to localhost
+    environment:
+      # Leave CAMPFIRE_API_KEY unset to have the server generate a key on
+      # first start (kept in the data volume at /data/api_key).
+      CAMPFIRE_API_KEY: ${CAMPFIRE_API_KEY:-}
+      # An Showcraft user API key makes the server register itself with showcraft.
+      # Can be specified in campfire.yaml
+      CAMPFIRE_SHOWCRAFT_API_KEY: ${CAMPFIRE_SHOWCRAFT_API_KEY:-}
+      CAMPFIRE_DEPLOYMENTS_SOURCE: ${CAMPFIRE_WORKERS:-${PWD}/deployments}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./campfire.yaml:/etc/inferno/campfire.yaml:ro
+      - ${CAMPFIRE_WORKERS:-./deployments}:/deployments:ro
+      - campfire-data:/data
+    networks:
+      - campfire
+    restart: unless-stopped
+
+networks:
+  campfire:
+    name: campfire   # must match docker.network in campfire.yaml
+
+volumes:
+  campfire-data:

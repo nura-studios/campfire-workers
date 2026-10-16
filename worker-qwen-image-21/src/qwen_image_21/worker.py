@@ -12,8 +12,6 @@ encoder), bf16 on the GPU. Environment knobs read once in ``warm_up``:
 - ``QWEN_IMAGE_MODEL``  model id or local path (default ``Qwen/Qwen-Image-2.1``)
 - ``QWEN_CPU_OFFLOAD=1`` ``enable_model_cpu_offload`` instead of ``.to(device)``;
   slower per image but fits a 24-32 GB card
-- ``QWEN_SKIP_WARMUP_RUN=1`` skip the small generation that absorbs kernel
-  compilation before the worker reports ready
 """
 from __future__ import annotations
 
@@ -183,11 +181,6 @@ class QwenImage21Worker(CampfireWorker[QwenImage21Job, OutputKind.IMAGE]):
         else:
             pipe.to(device)
         self._pipe = pipe
-
-        if os.environ.get("QWEN_SKIP_WARMUP_RUN", "0") != "1":
-            # Absorb CUDA kernel compilation before reporting ready.
-            self._generate(QwenImage21Job(prompt="warm up", width=512, height=512, steps=2, seed=1))
-            logger.info("warm-up generation done")
 
     # -------------------------------------------------------------- execute
 

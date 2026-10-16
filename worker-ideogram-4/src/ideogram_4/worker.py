@@ -12,9 +12,6 @@ plus the Qwen3-VL 8B encoder, all bitsandbytes nf4: about 16 GB, plus the
 1.2 GB caption head. Environment knobs read once in ``warm_up``:
 
 - ``IDEOGRAM_MODEL``  model id or local path (default ``ideogram-ai/ideogram-4-nf4-diffusers``)
-- ``IDEOGRAM_WARMUP_RUN=1`` run a small generation that absorbs kernel
-  compilation before the worker reports ready (off by default: it would cost
-  every start)
 """
 from __future__ import annotations
 
@@ -208,14 +205,6 @@ class Ideogram4Worker(CampfireWorker[Ideogram4Job, OutputKind.IMAGE]):
         self._pipe = Ideogram4Pipeline.from_pretrained(
             weights, prompt_enhancer_head=head, dtype=torch.bfloat16
         ).to(device)
-
-        if os.environ.get("IDEOGRAM_WARMUP_RUN", "0") == "1":
-            # Absorb CUDA kernel compilation before reporting ready.
-            self._generate(Ideogram4Job(
-                prompt='{"high_level_description":"warm up"}', magic_prompt=False,
-                width=512, height=512, preset="turbo_12", seed=1,
-            ))
-            logger.info("warm-up generation done")
 
     # -------------------------------------------------------------- execute
 

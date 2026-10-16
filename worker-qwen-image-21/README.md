@@ -23,7 +23,7 @@ worker-qwen-image-21/
 
 ## Request
 
-`POST /infer` with a `QwenImage21Job` (catalog model `qwen-image-2.1`):
+`POST /infer` with a `QwenImage21Job` (catalog model `qwen/qwen-image-2.1`):
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -46,8 +46,7 @@ step; a cancel interrupts the sampler.
 bf16 weights are roughly 30 GB (7B DiT + Qwen3-VL 8B encoder). By default the
 whole pipeline lives on the GPU (48 GB+). Set `QWEN_CPU_OFFLOAD=1` to use
 `enable_model_cpu_offload()` on a 24-32 GB card. `QWEN_IMAGE_MODEL` overrides
-the weights (id or path); `QWEN_SKIP_WARMUP_RUN=1` skips the start-up
-generation.
+the weights (id or path).
 
 ## Run locally
 

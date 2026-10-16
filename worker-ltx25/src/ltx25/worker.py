@@ -11,7 +11,6 @@ the memory model and the ``LTX25_*`` knobs.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any, List, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -154,15 +153,6 @@ class Ltx25Worker(CampfireWorker[Ltx25Job, OutputKind.VIDEO]):
         self._engine = LTX25Engine(device=device, progress=self._progress.report)
         self._engine.load()
         logger.info("LTX 2.5 engine ready")
-
-        # Optional warm-up generation (absorbs kernel/autotune warm-up before
-        # the first job). Off by default: it costs a few minutes of the boot
-        # window and the first real job pays it instead, visibly.
-        if os.environ.get("LTX25_WARMUP_GEN", "0") == "1":
-            self._engine.generate(GenerationRequest(
-                prompt="warm up: ocean waves at sunset", width=512, height=320,
-                num_frames=9, frame_rate=24.0, seed=1))
-            logger.info("LTX 2.5 warm-up generation done")
 
     def execute(self, job: Ltx25Job) -> VideoOutput:
         return VideoOutput(self._generate(job))

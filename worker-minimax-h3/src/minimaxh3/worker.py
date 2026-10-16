@@ -16,7 +16,6 @@ and the ``MINIMAX_H3_*`` knobs.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any, Optional, Union
 
 from pydantic import Field, field_validator, model_validator
@@ -183,15 +182,6 @@ class MiniMaxH3Worker(CampfireWorker[H3Job, OutputKind.VIDEO]):
         self._engine = create_engine(device=device, progress=self._progress.report)
         self._engine.load()
         logger.info("MiniMax-H3 engine ready")
-
-        # Optional warm-up generation: fills the GPU with the DiT and absorbs
-        # kernel/autotune warm-up before the first job. Off by default: it
-        # costs a couple of minutes of the boot window.
-        if os.environ.get("MINIMAX_H3_WARMUP_GEN", "0") == "1":
-            self._engine.generate(GenerationRequest(
-                prompt="warm up: a calm sea at dawn, soft waves", width=512, height=288,
-                num_frames=MIN_FRAMES, steps=2, seed=1))
-            logger.info("MiniMax-H3 warm-up generation done")
 
     def execute(self, job: H3Job) -> VideoOutput:
         return VideoOutput(self._generate(job))

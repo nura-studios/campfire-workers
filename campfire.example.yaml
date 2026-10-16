@@ -1,0 +1,91 @@
+# campfire configuration. Copy to campfire.yaml and edit.
+# Paths are relative to this file unless absolute.
+
+server:
+  name: campfire      # cluster name: how this server and its models are listed in Showcraft
+  # these must match the docker mounts (i.e. these are paths inside the docker container)
+  data_dir: /data
+  deployments_dir: /workers
+
+  # max_wait_seconds: 1000
+  # max_sync_concurrency: 200
+  # job_retention_days: 7
+
+showcraft:
+  # api_key: nu_live_...     # a user API key from Showcraft (or CAMPFIRE_SHOWCRAFT_API_KEY)
+
+docker:
+  # host: unix:///var/run/docker.sock   # default: DOCKER_HOST, then well-known sockets
+  mode: network               # "network": server runs in a container on `network`
+                              # "host": server runs on the host; workers publish ports on 127.0.0.1
+  network: campfire           # must match the network in docker-compose.yaml
+  # deployments_source: /abs/host/path/deployments   # what workers bind-mount; or CAMPFIRE_DEPLOYMENTS_SOURCE
+  # pull_policy: missing      # missing | always | never; a worker's pull_policy overrides it
+  # boot_timeout_seconds: 1200
+  # health_interval_seconds: 10
+  # health_failure_threshold: 5
+  # keep_workers_on_shutdown: false   # true: leave worker containers running when the
+                                      # server exits (adopted on the next start) instead of
+                                      # stopping and removing them
+
+dashboard:
+  enabled: true
+  listen: ":3001"
+
+# Workers that this server can run.
+# A worker is a docker image that follows the nura-campfire worker contract.
+# Nothing here starts by itself: worker_groups below decides what runs when.
+#
+# For best performance, ensure that workers share a hf-cache volume so that
+# downloaded weights can be shared if they're coming from Huggingface
+workers:
+  # A worker image (see nura-campfire's examples/hello-worker/Dockerfile).
+  # hello:
+  #   image: ghcr.io/example/hello-worker:0.1.0
+  #   volumes:
+  #     - hf-cache:/root/.cache/huggingface   # model weights live here, not in the image
+
+  # Qwen-Image-2.1 (worker-qwen-image-21): build it first with
+  #   docker build -t qwen-image-21:latest worker-qwen-image-21
+  qwen-image-21:
+    image: qwen-image-21:latest
+    pull_policy: never                  # built locally: never try to pull it
+    description: Qwen-Image-2.1, bf16
+    env:
+      QWEN_CPU_OFFLOAD: "1"             # on a 24-32 GB card (default needs 48 GB+)
+    # HF_TOKEN: hf_xxx                  # optional for this (ungated) model; avoids rate limits
+    volumes:
+      - hf-cache:/root/.cache/huggingface   # ~31 GB of weights, downloaded on first boot
+
+# Worker groups decide which workers run.
+# A single worker group is treated as a resource unit;
+# docker.gpus / docker.devices can be used to give a worker group different
+# hardware. A worker group has a generic resource budget (available_resource total,
+# default 1.0; the unit is yours, 1.0 = "the whole group resource") and the workers
+# that compete for it, each with a cost (required_resource, default 1.0). Workers start
+# when requests for them arrive and stop when idle, keeping the live workers' costs
+# within the budget. A running worker finishes its queue before another is started in
+# its place, up to max_wait_seconds.
+worker_groups:
+  gpu0:
+    docker:
+      gpus: all                         # "", "all", "1", or "device=0,1" (Docker + NVIDIA runtime)
+      devices:                          # like `docker run --device`; podman ignores `gpus`,
+        - nvidia.com/gpu=all            # so pass the CDI device explicitly there
+    available_resource: 1.0
+    # idle_seconds: 120                 # keep an idle worker warm this long when nothing else is waiting
+    # max_wait_seconds: 300             # a cold worker's request waits at most this long for running
+                                        # workers to drain before one is stopped for it; 0 = never
+    workers:
+      qwen-image-21:
+        required_resource: 1.0          # the whole GPU
+        # prewarm: true                 # boot once at startup (and download the weights), then on demand
+      # More workers share the budget, e.g.:
+      # embedding-worker:
+      #   required_resource: 0.25       # small: always on, leaves 0.75 for the others
+      #   keep_alive: true              # never stopped; counts against the budget permanently
+      # video-worker:
+      #   required_resource: 0.75       # everything the keep_alive worker leaves: runs alone otherwise
+      #   prewarm: true                 # boot once at startup (model downloads), then on demand
+      #   instances: 2                  # up to two containers while jobs queue up (each costs required_resource)
+
