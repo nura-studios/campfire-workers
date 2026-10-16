@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# IDE
+.idea
+
+.env
+
+# campfire-cli pack output, local test renders
+*.tar.gz
+*.mp4
+
+wheels/*.whl
+
+# Resolved in the image (Dockerfile); the host lock pins a locally built SageAttention wheel
+uv.lock

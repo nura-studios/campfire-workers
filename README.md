@@ -13,6 +13,7 @@ shared Hugging Face cache volume.
 | [worker-ideogram-4](worker-ideogram-4/README.md) | Ideogram 4 (nf4) | Design-focused text-to-image: typography, layout, palettes |
 | [worker-ltx25](worker-ltx25/README.md) | LTX-2.5 | Text/image-to-video with audio, NVFP4 kernels for RTX 50xx |
 | [worker-minimax-h3](worker-minimax-h3/README.md) | MiniMax-H3 | Text/keyframe-to-video with audio, on ComfyUI's engine |
+| [worker-minimax-h3-sana](worker-minimax-h3-sana/README.md) | MiniMax-H3 (Sol-H3) | The same, ~80 s per clip on an RTX 5090: NVIDIA Sana's 8-step HyperFlow + FP8 + Sol-Attn runtime |
 
 Each worker's README covers its request fields, memory needs, profiles and
 deployment. This page walks through the simplest of them,

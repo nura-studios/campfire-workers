@@ -1,0 +1,92 @@
+[project]
+name = "solh3"
+version = "0.1.0"
+description = "MiniMax-H3 Campfire worker on NVIDIA Sana's Sol-H3 one-stage runtime: HyperFlow 8-step LoRA in an FP8 DiT, exact AdaLN table, Sol-Attn sparse attention, regional compile (RTX 5090 class)"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    # The worker SDK. [gpu] reports VRAM in /x/info.
+    "nura-campfire[gpu]>=0.1.0",
+    # The stack Sol-H3 one stage was validated on (RTX 5090, 2026-10-16):
+    # torch 2.12 + CUDA 13.0, Triton 3.7, Transformers 5.12.1, Diffusers 0.40.
+    "torch==2.12.0",
+    "torchvision==0.27.0",
+    "triton==3.7.0",
+    "diffusers==0.40.0",
+    "transformers==5.12.1",
+    "accelerate>=1.9",
+    "peft==0.20.0",
+    "safetensors>=0.8",
+    "huggingface-hub[hf_xet]>=1.23,<2",
+    "numpy",
+    "pillow",
+    "av>=17.0.0",
+    "sentencepiece",
+    "protobuf",
+    # Sol-Attn, the sparse attention kernel (CuTe DSL on SM120, Triton
+    # fallback), from the same Sana commit as the runtime (sana.py: SANA_REV).
+    "sol-attn",
+    "nvidia-cutlass-dsl[cu13]==4.6.0.dev0",   # cu13 libs: FA4 picks its NVVM API by the DSL's CUDA version
+    # The DSL's pre-release libs, named so uv allows them without --prerelease.
+    "nvidia-cutlass-dsl-libs-base==4.6.0.dev0",
+    "nvidia-cutlass-dsl-libs-cu13==4.6.0.dev0",
+    "cuda-python>=13.0,<14",
+    # SageAttention 2.2 (INT8 QK, FP8 PV) for HyperFlow's dense steps. A
+    # source-only CUDA extension: built for sm_120 into wheels/ (Dockerfile
+    # stage `sage`, or scripts/build_sage_wheel.sh locally).
+    "sageattention",
+    # Sol-H3-VAE, the distilled noncausal video decoder: its SM120-guarded FA4
+    # forward kernel is a copy of flash_fwd.py at the FlashAttention source rev
+    # Sana pins (no release matches it), with that rev's CuTe DSL and QuACK.
+    "flash-attn-4",
+    "quack-kernels==0.5.3",
+    # The NVFP4-AWQ Qwen3-VL conditioner runs on ComfyUI's loader, in its own
+    # process. ComfyUI is not pip-installable; the Dockerfile bakes the pinned
+    # checkout (sana.py: COMFY_REV, v0.30.0). Its runtime dependencies, at the
+    # versions that rev requires:
+    "comfy-kitchen==0.2.26",
+    "comfy-aimdo==0.4.11",
+    "torchsde",
+    "einops",
+    "tokenizers>=0.13.3",
+    "aiohttp>=3.11.8",
+    "yarl>=1.18.0",
+    "pyyaml",
+    "scipy",
+    "tqdm",
+    "psutil",
+    "alembic",
+    "SQLAlchemy>=2.0.0",
+    "filelock",
+    "requests",
+    "simpleeval>=1.0.0",
+    "blake3",
+    "kornia>=0.7.1",
+    "spandrel",
+    "pydantic~=2.0",
+    "pydantic-settings~=2.0",
+]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/solh3"]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
+sol-attn = { git = "https://github.com/NVlabs/Sana.git", subdirectory = "techniques/sparse_backends", rev = "396a5300acef00676f94b5125b67effad3a7de96" }
+flash-attn-4 = { git = "https://github.com/Dao-AILab/flash-attention.git", subdirectory = "flash_attn/cute", rev = "14c377950125c70b7a9dabf9c561fca53715ac7d" }
+# Relative path source: the Dockerfile puts the wheel it builds at this path.
+sageattention = { path = "wheels/sageattention-2.2.0-cp312-cp312-linux_x86_64.whl" }
