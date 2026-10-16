@@ -24,6 +24,10 @@ about one shard, disk at the FP8 checkpoint (~21 GB) plus one shard plus the
 set-aside AdaLN weights. The engine's AdaLN routing refuses any forward whose
 pair set is not in the table, so a mismatch fails loudly instead of running.
 
+Reference-image requests run MiniMax-H3's separate ``transformer_ref``
+partition, converted the same way into a second directory (the same LoRA;
+its table covers the fl2va pair sets, which image-reference requests share).
+
 ``python -m solh3.prepare`` runs it ahead of the first boot.
 """
 from __future__ import annotations
@@ -49,6 +53,7 @@ H3_PATTERNS = [
     "modular_model_index.json", "model_index.json", "audio_scheduler/*", "audio_vae/*", "processor/*",
     "scheduler/*", "tokenizer/*", "text_encoder/*.json", "text_encoder/*.jinja", "text_encoder/*.model",
     "text_encoder/*.txt", "vae/*", "transformer/config.json", "transformer/*.index.json",
+    "transformer_ref/config.json", "transformer_ref/*.index.json",
 ]
 LORA_REPO = "videorebirth/hyperflow"
 LORA_REV = "a83ec7ad08afdbb0438615cfcfcb89320667a093"
@@ -63,7 +68,9 @@ FAST_VAE_FILE = "fast_h3_vae_noncausal_24l.safetensors"
 
 # Bump when the conversion changes: it names the prepared directory.
 RECIPE = "hf8-v1"
-TASKS = ("t2va", "fl2va")
+# The DiT partitions: text and keyframe requests run `transformer`, reference-image requests `transformer_ref`
+# (the HyperFlow LoRA lists both as compatible), and the tasks each one's AdaLN table must cover.
+PARTITIONS = {"transformer": ("t2va", "fl2va"), "transformer_ref": ("ref2va",)}
 TARGETS = (".attn.to_q.weight", ".attn.to_k.weight", ".attn.to_v.weight", ".attn.to_out.0.weight",
            ".ff.net.0.proj.weight", ".ff.net.2.weight")
 DONE = "PREPARED"
@@ -80,9 +87,11 @@ class Assets:
     h3_model: Path        # MiniMax-H3 snapshot: VAEs, schedulers, configs (no BF16 DiT, no BF16 Qwen)
     lora: Path            # HyperFlow 8-step LoRA
     qwen: Path            # NVFP4-AWQ Qwen3-VL conditioner
-    fp8_dir: Path         # merged FP8 DiT without adaln_proj
+    fp8_dir: Path         # merged FP8 DiT without adaln_proj (`transformer`)
     adaln_table: Path
     fast_vae: Optional[Path]  # Sol-H3-VAE snapshot (code/ + weights), or None
+    ref_fp8_dir: Optional[Path] = None   # the same for `transformer_ref`, or None without reference mode
+    ref_adaln_table: Optional[Path] = None
 
 
 def data_root() -> Path:
@@ -93,9 +102,9 @@ def data_root() -> Path:
     return (Path(hf_home).expanduser() if hf_home else Path.home() / ".cache" / "huggingface") / "sol-h3"
 
 
-def fp8_dir() -> Path:
+def fp8_dir(partition: str = "transformer") -> Path:
     tag = hashlib.sha256(f"{RECIPE}:{H3_REV}:{LORA_SHA256}".encode()).hexdigest()[:12]
-    return data_root() / f"hyperflow-fp8-{tag}"
+    return data_root() / (f"hyperflow-fp8-{tag}" if partition == "transformer" else f"hyperflow-fp8-ref-{tag}")
 
 
 def download(fast_vae: bool, progress: Progress = _noop) -> tuple[Path, Path, Path, Optional[Path]]:
@@ -130,25 +139,36 @@ def _named(snapshot_file: Path) -> Path:
     return target
 
 
-def ensure(fast_vae: bool = True, progress: Progress = _noop) -> Assets:
-    """Download what is missing and build the FP8 DiT + AdaLN table if not built yet."""
+def ensure(fast_vae: bool = True, reference: bool = True, progress: Progress = _noop) -> Assets:
+    """Download what is missing and build the FP8 DiT(s) + AdaLN tables not built yet.
+
+    ``reference`` adds `transformer_ref` (reference-image requests): another 66 GB streamed and 21 GB kept.
+    """
     model, lora, qwen, vae = download(fast_vae, progress)
-    out = fp8_dir()
-    if not (out / DONE).is_file():
-        convert(model, lora, out, progress)
-    return Assets(h3_model=model, lora=lora, qwen=qwen, fp8_dir=out, adaln_table=out / "adaln_table.pt",
-                  fast_vae=vae)
+    partitions = ["transformer"] + (["transformer_ref"] if reference else [])
+    for n, partition in enumerate(partitions):
+        out = fp8_dir(partition)
+        if not (out / DONE).is_file():
+            share = 1 / len(partitions)
+            convert(model, lora, out, partition, lambda p, m: progress(share * (n + p), m))
+    main, ref = fp8_dir("transformer"), fp8_dir("transformer_ref")
+    return Assets(h3_model=model, lora=lora, qwen=qwen, fp8_dir=main, adaln_table=main / "adaln_table.pt",
+                  fast_vae=vae, ref_fp8_dir=ref if reference else None,
+                  ref_adaln_table=ref / "adaln_table.pt" if reference else None)
 
 
 # ---- the (timestep, endpoint) pair sets of every forward --------------------------------------------------------
 
-def schedule_keys(model: Path, lora: Path) -> list[tuple[tuple[float, float], ...]]:
-    """Every forward's ordered pair set, for t2va and fl2va, as the live pipeline computes it.
+def schedule_keys(model: Path, lora: Path, tasks: tuple[str, ...] = ("t2va", "fl2va")
+                  ) -> list[tuple[tuple[float, float], ...]]:
+    """Every forward's ordered pair set for ``tasks``, as the live pipeline computes it.
 
     This is ``HyperFlowSetTimestepsStep.__call__`` with stand-in index tensors: one row of each kind the packed
     sequence holds (generated video, text, generated audio and, for fl2va, a keyframe row). The pair set of a step
     depends on which kinds are present, not on how many rows of each, so resolution, clip length and prompt
     length do not change it. Same schedulers, same functions, same devices, hence the same float32 values.
+    An image-reference ref2va request holds its reference rows at the keyframe noise level exactly as fl2va holds
+    keyframes, so its pair sets are fl2va's (Sana's convert_ref.py builds that table from the fl2va keys too).
     """
     import torch
     from hyperflow_h3 import hyperflow_blocks, read_metadata
@@ -181,7 +201,8 @@ def schedule_keys(model: Path, lora: Path) -> list[tuple[tuple[float, float], ..
     audio_endpoints = endpoints_from_sigmas(audio_sigmas)
     noise_aug = pipe.keyframe_noise_aug
     keys = []
-    for condition_rows in (0, 1):  # t2va, fl2va
+    with_condition = sorted({0 if task == "t2va" else 1 for task in tasks})  # t2va: none; fl2va, ref2va: 1
+    for condition_rows in with_condition:
         for i in range(step.num_steps):
             video_timestep = float(video_timesteps[i])
             timestep, endpoint, _ = build_row_time_pairs(
@@ -200,18 +221,19 @@ def schedule_keys(model: Path, lora: Path) -> list[tuple[tuple[float, float], ..
 
 # ---- conversion ---------------------------------------------------------------------------------------------------
 
-def _shard_source(model: Path, shard: str, scratch: Path) -> tuple[Path, bool]:
+def _shard_source(partition: str, shard: str, scratch: Path) -> tuple[Path, bool]:
     """(path, temporary): the HF cache's copy if there is one, else a download into ``scratch``."""
     from huggingface_hub import hf_hub_download
     from huggingface_hub.errors import LocalEntryNotFoundError
-    name = f"transformer/{shard}"
+    name = f"{partition}/{shard}"
     try:
         return Path(hf_hub_download(H3_REPO, name, revision=H3_REV, local_files_only=True)), False
     except LocalEntryNotFoundError:
         return Path(hf_hub_download(H3_REPO, name, revision=H3_REV, local_dir=scratch)), True
 
 
-def convert(model: Path, lora_path: Path, out: Path, progress: Progress = _noop) -> None:
+def convert(model: Path, lora_path: Path, out: Path, partition: str = "transformer",
+            progress: Progress = _noop) -> None:
     import torch
     from safetensors import safe_open
     from safetensors.torch import save_file
@@ -223,16 +245,16 @@ def convert(model: Path, lora_path: Path, out: Path, progress: Progress = _noop)
         meta = f.metadata()
     if int(meta["lora_alpha"]) != int(meta["lora_rank"]):
         raise ValueError("the merge assumes lora_alpha == lora_rank (scale 1)")
-    progress(0.0, "planning the HyperFlow schedule")
-    keys = schedule_keys(model, lora_path)
-    logger.info("HyperFlow schedule: %d distinct forwards", len(keys))
+    progress(0.0, f"planning the HyperFlow schedule ({partition})")
+    keys = schedule_keys(model, lora_path, PARTITIONS[partition])
+    logger.info("HyperFlow schedule for %s: %d distinct forwards", partition, len(keys))
 
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     adaln_dir = out / "adaln-bf16"          # set aside for the table, deleted after it
     adaln_dir.mkdir()
     scratch = Path(tempfile.mkdtemp(prefix="h3-bf16-", dir=out))
-    index = json.loads((model / "transformer" / "diffusion_pytorch_model.safetensors.index.json").read_text())
+    index = json.loads((model / partition / "diffusion_pytorch_model.safetensors.index.json").read_text())
     shards = sorted(set(index["weight_map"].values()))
     dev = torch.device("cuda")
     fp8_max = torch.finfo(torch.float8_e4m3fn).max  # 448
@@ -250,12 +272,12 @@ def convert(model: Path, lora_path: Path, out: Path, progress: Progress = _noop)
 
     # Download the next shard while this one converts.
     with ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(_shard_source, model, shards[0], scratch)
+        pending = pool.submit(_shard_source, partition, shards[0], scratch)
         for n, shard in enumerate(shards):
             src, temporary = pending.result()
             if n + 1 < len(shards):
-                pending = pool.submit(_shard_source, model, shards[n + 1], scratch)
-            progress(n / len(shards), f"converting DiT shard {n + 1}/{len(shards)} to FP8")
+                pending = pool.submit(_shard_source, partition, shards[n + 1], scratch)
+            progress(n / len(shards), f"converting {partition} shard {n + 1}/{len(shards)} to FP8")
             tensors, adaln = {}, {}
             with safe_open(str(src), "pt") as f:
                 for key in f.keys():
@@ -295,12 +317,12 @@ def convert(model: Path, lora_path: Path, out: Path, progress: Progress = _noop)
     total = sum((out / s).stat().st_size for s in shards)
     (out / "diffusion_pytorch_model.safetensors.index.json").write_text(
         json.dumps({"metadata": {"total_size": total}, "weight_map": weight_map}, indent=2))
-    shutil.copy(model / "transformer" / "config.json", out / "config.json")
+    shutil.copy(model / partition / "config.json", out / "config.json")
 
     progress(0.97, "building the AdaLN table")
     report = build_table(out, adaln_dir, adaln_map, lora_path, keys)
     shutil.rmtree(adaln_dir)
-    report.update(recipe=RECIPE, base=f"{H3_REPO}@{H3_REV}", lora=f"{LORA_REPO}@{LORA_REV}/{LORA_FILE}",
+    report.update(recipe=RECIPE, base=f"{H3_REPO}@{H3_REV}/{partition}", lora=f"{LORA_REPO}@{LORA_REV}/{LORA_FILE}",
                   merged=merged, refiner_merged=refiner, max_rel_quant_err=max_err, adaln_proj="dropped (table)",
                   seconds=round(time.monotonic() - started, 1),
                   method="W+B@A fp32, per-tensor e4m3 absmax/448; time embedders unmerged")
@@ -391,12 +413,15 @@ def main() -> None:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--no-fast-vae", action="store_true", help="skip the Sol-H3-VAE download")
-    parser.add_argument("--force", action="store_true", help="rebuild the FP8 DiT even if it is prepared")
+    parser.add_argument("--no-reference", action="store_true",
+                        help="skip transformer_ref (reference-image requests; SOLH3_REFERENCE=0 in the worker)")
+    parser.add_argument("--force", action="store_true", help="rebuild the FP8 DiTs even if they are prepared")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if args.force:
-        shutil.rmtree(fp8_dir(), ignore_errors=True)
-    assets = ensure(fast_vae=not args.no_fast_vae,
+        for partition in PARTITIONS:
+            shutil.rmtree(fp8_dir(partition), ignore_errors=True)
+    assets = ensure(fast_vae=not args.no_fast_vae, reference=not args.no_reference,
                     progress=lambda p, m: logger.info("[%3.0f%%] %s", 100 * p, m))
     print(json.dumps({k: str(v) for k, v in assets.__dict__.items()}, indent=2))
 

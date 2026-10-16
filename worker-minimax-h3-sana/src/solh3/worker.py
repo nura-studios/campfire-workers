@@ -2,14 +2,15 @@
 
 Thin Campfire wrapper around :mod:`solh3.engine` (which has no Campfire
 dependency and can be run on its own). A prompt, optionally with first / last
-keyframes, to a 5-second clip and the stereo soundtrack generated with it,
+keyframes or with reference images, to a 5-second clip and the stereo
+soundtrack generated with it,
 in 8 HyperFlow steps on an FP8 DiT with Sol-Attn sparse attention. See the
 README for the memory model, first-boot preparation and the ``SOLH3_*`` knobs.
 """
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal, Optional, Union
+from typing import Any, List, Literal, Optional, Union
 
 from pydantic import Field, field_validator, model_validator
 
@@ -27,6 +28,7 @@ from solh3.engine import (
     CANVAS_MULTIPLE,
     DEFAULT_RESOLUTION,
     FPS,
+    MAX_REFERENCES,
     NUM_FRAMES,
     GenerationRequest,
     SolH3Engine,
@@ -38,7 +40,7 @@ MODEL_ID = "minimax/minimax-h3-sol"
 
 
 class SolH3Job(CatalogJob):
-    """Request body: a prompt, optional first / last keyframes, and the canvas."""
+    """Request body: a prompt, optional first / last keyframes or reference images, and the canvas."""
 
     __model__ = MODEL_ID
     __model_meta__ = ModelMeta(
@@ -46,13 +48,16 @@ class SolH3Job(CatalogJob):
         display=Display(
             name="MiniMax H3 (Sol-H3)",
             description="MiniMax H3 accelerated by NVIDIA Sol-H3: 8-step HyperFlow distillation, FP8, "
-                        "sparse attention. 5-second text- and keyframe-to-video with native stereo audio",
+                        "sparse attention. 5-second text-, keyframe- and reference-to-video with native "
+                        "stereo audio",
         ),
         capabilities={
             "requires_prompt": True,
             "supports_first_frame": True,
             "supports_last_frame": True,
             "supports_audio_output": True,
+            "min_reference_images": 0,
+            "max_reference_images": MAX_REFERENCES,
         },
     )
 
@@ -74,6 +79,15 @@ class SolH3Job(CatalogJob):
         description="Keyframe the clip ends on (cover-cropped when there is also a first frame, "
                     "stretched when it is the only one).",
         json_schema_extra={**image_asset("last_frame")},
+    )
+    reference_images: List[Union[FileUrl, str]] = Field(
+        default_factory=list,
+        max_length=MAX_REFERENCES,
+        description="Subjects, objects or scenes to put in the clip, referred to in the prompt as "
+                    "<Picture 1>, <Picture 2>, ... in this order. Not combined with first/last frame. "
+                    "Runs a separate DiT: switching between reference and other requests reloads it "
+                    "(about a minute).",
+        json_schema_extra={**image_asset("reference"), "x-ui": {"widget": "list", "type": "image"}},
     )
     resolution: Literal["768p", "480p"] = Field(
         default=DEFAULT_RESOLUTION,
@@ -108,6 +122,8 @@ class SolH3Job(CatalogJob):
     def _check_canvas(self) -> "SolH3Job":
         if (self.width is None) != (self.height is None):
             raise ValueError("width and height go together; omit both for the resolution preset")
+        if self.reference_images and (self.first_frame is not None or self.last_frame is not None):
+            raise ValueError("reference_images and first/last frame are separate modes; pass one or the other")
         if self.width and self.width * self.height > 768 * 1344:
             raise ValueError(f"{self.width}x{self.height} is over the 1344x768 pixel area the model generates")
         return self
@@ -125,7 +141,7 @@ class SolH3Worker(CampfireWorker[SolH3Job, OutputKind.VIDEO]):
     """Sized for one 32 GB SM120 card (RTX 5090). The FP8 DiT (~21 GB) streams to
     the card block by block from pinned host RAM; the NVFP4 Qwen (15.7 GB) is
     parked in host RAM between requests; the VAEs visit the card for encode and
-    decode. First boot downloads ~85 GB and builds the FP8 checkpoint (see README).
+    decode. First boot downloads ~150 GB and builds the FP8 checkpoints (see README).
     """
 
     _engine: Optional[SolH3Engine] = None
@@ -140,7 +156,7 @@ class SolH3Worker(CampfireWorker[SolH3Job, OutputKind.VIDEO]):
 
     @campfire_function(model=MODEL_ID)
     def generate_minimax_h3_sol(self, job: SolH3Job) -> VideoOutput:
-        """A 5-second clip with its own soundtrack, from a prompt and optional keyframes."""
+        """A 5-second clip with its own soundtrack, from a prompt and optional keyframes or reference images."""
         return VideoOutput(self._generate(job))
 
     def _generate(self, job: SolH3Job) -> bytes:
@@ -154,6 +170,8 @@ class SolH3Worker(CampfireWorker[SolH3Job, OutputKind.VIDEO]):
             files["first_frame.png"] = job.first_frame
         if job.last_frame is not None:
             files["last_frame.png"] = job.last_frame
+        references = [f"reference_{i}.png" for i in range(len(job.reference_images))]
+        files.update(zip(references, job.reference_images))
 
         with self._storage.download_to_files(files) as paths:
             req = GenerationRequest(
@@ -164,6 +182,7 @@ class SolH3Worker(CampfireWorker[SolH3Job, OutputKind.VIDEO]):
                 height=job.height,
                 first_frame=str(paths["first_frame.png"]) if "first_frame.png" in paths else None,
                 last_frame=str(paths["last_frame.png"]) if "last_frame.png" in paths else None,
+                reference_images=[str(paths[name]) for name in references],
             )
             result = self._engine.generate(req)
 

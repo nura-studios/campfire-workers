@@ -22,7 +22,10 @@ behind Sol-H3 Studio's "one stage" profile), configured as that profile is:
 
 Every request is 8 DiT forwards over 124 latent-grid frames, written as the
 first 121 (5.04 s at 24 fps) with the stereo soundtrack. Text-to-video and
-first- and/or last-keyframe-to-video share one ``transformer`` partition.
+first- and/or last-keyframe-to-video share one ``transformer`` partition;
+reference-image requests run the separate ``transformer_ref``, which Sana's
+engine swaps in on demand (one FP8 DiT in host RAM at a time; the swap reads
+the other from disk, about a minute each way).
 """
 from __future__ import annotations
 
@@ -49,6 +52,7 @@ STEPS = 8                   # HyperFlow's fixed grid
 CANVAS_MULTIPLE = 32
 RESOLUTIONS = {"768p": (1344, 768), "480p": (864, 480)}   # the 16:9 canvases Sol-H3 validated
 DEFAULT_RESOLUTION = "768p"
+MAX_REFERENCES = 9          # the official Ref2VA setup step's image limit
 
 ProgressCallback = Callable[[float, str], None]
 
@@ -91,6 +95,7 @@ class LaunchConfig:
     compile: bool = True           # regional torch.compile
     dit_onload: bool = False       # whole DiT on the card while denoising instead of block streaming
     warmup: bool = True            # one 768p text request at load: compiles, checks the AdaLN table
+    reference: bool = True         # reference-image requests (transformer_ref: +21 GB disk, a DiT swap per switch)
 
     @classmethod
     def from_env(cls) -> "LaunchConfig":
@@ -101,22 +106,28 @@ class LaunchConfig:
             compile=_env_flag("SOLH3_COMPILE", True),
             dit_onload=_env_flag("SOLH3_DIT_ONLOAD", False),
             warmup=_env_flag("SOLH3_WARMUP", True),
+            reference=_env_flag("SOLH3_REFERENCE", True),
         )
         if cfg.dense_attn not in ("sage2pp", "native"):
             raise ValueError(f"SOLH3_DENSE_ATTN={cfg.dense_attn!r}; expected sage2pp | native")
         return cfg
 
 
-_ARENAS: list = []   # registered host buffers; they live as long as the process
+def _unregister(buf) -> None:
+    import torch
+    torch.cuda.cudart().cudaHostUnregister(buf.data_ptr())
 
 
-def _pin_exact(tensors: list) -> list:
-    """Pinned copies of ``tensors`` in one exactly sized, page-locked host buffer.
+def _pin_exact(tensors: list, owner) -> list:
+    """Pinned copies of ``tensors`` in one exactly sized, page-locked host buffer that lives as long as ``owner``.
 
     ``Tensor.pin_memory()`` goes through torch's caching host allocator, which rounds every block up to a power of
     two: a 70 MB FP8 FFN weight takes 128 MB, and the DiT, the VAEs and Sol-H3-VAE (27.5 GB) took 42.5 GB of locked
-    RAM. Here the tensors are packed into one pageable buffer that ``cudaHostRegister`` page-locks in place.
+    RAM. Here the tensors are packed into one pageable buffer that ``cudaHostRegister`` page-locks in place. When
+    ``owner`` is collected (a DiT swapped out for the other partition), the buffer is unregistered and, once its
+    views are gone too, returned to the OS: the cached host allocator would have kept it.
     """
+    import weakref
     import torch
     align = 512
     offsets, total = [], 0
@@ -129,7 +140,7 @@ def _pin_exact(tensors: list) -> list:
     err = torch.cuda.cudart().cudaHostRegister(buf.data_ptr(), total, 0)
     if int(err) != 0:
         raise RuntimeError(f"cudaHostRegister of {total / 1e9:.2f} GB failed: {err}")
-    _ARENAS.append(buf)
+    weakref.finalize(owner, _unregister, buf)
     out = []
     for t, off in zip(tensors, offsets):
         n = t.numel() * t.element_size()
@@ -160,7 +171,7 @@ def _lean_host_memory(hyperflow_worker, drop_vae_decoder: bool) -> None:
             tensors = list(dict.fromkeys(tensors + [*self.parameters, *self.buffers]))
             if self.low_cpu_mem_usage or any(t.device.type != "cpu" for t in tensors):
                 return {t: ModuleGroup._to_cpu(t, self.low_cpu_mem_usage) for t in tensors}
-            pinned = _pin_exact(tensors)
+            pinned = _pin_exact(tensors, owner=self)
             for t, p in zip(tensors, pinned):
                 t.data = p
             return dict(zip(tensors, pinned))
@@ -179,7 +190,7 @@ def _lean_host_memory(hyperflow_worker, drop_vae_decoder: bool) -> None:
                     module.decoder = torch.nn.Module()  # decode goes to Sol-H3-VAE (HyperFlow.fast_video_decode)
                 self.module, self.torch, self.on_gpu = module, torch, False
                 named = [(n, t) for n, t in (*module.named_parameters(), *module.named_buffers())]
-                for (_, t), p in zip(named, _pin_exact([t.data.cpu() for _, t in named])):
+                for (_, t), p in zip(named, _pin_exact([t.data.cpu() for _, t in named], owner=self)):
                     t.data = p
                 self.host = {n: t.data for n, t in named}
                 import gc
@@ -239,6 +250,7 @@ class GenerationRequest:
     height: Optional[int] = None
     first_frame: Optional[str] = None   # local image paths
     last_frame: Optional[str] = None
+    reference_images: list[str] = field(default_factory=list)   # 1-9, referred to as <Picture 1>, <Picture 2>, ...
 
 
 @dataclass
@@ -268,7 +280,7 @@ class SolH3Engine:
     def load(self) -> None:
         cfg = self.cfg
         logger.info("Sol-H3 one stage: %s", cfg)
-        self.assets = assets = prepare.ensure(fast_vae=cfg.fast_vae,
+        self.assets = assets = prepare.ensure(fast_vae=cfg.fast_vae, reference=cfg.reference,
                                               progress=lambda p, m: self.progress(0.05 + 0.6 * p, m))
         sana.add_to_path()
         qwen_runtime = sana.qwen_runtime_dir()
@@ -295,6 +307,12 @@ class SolH3Engine:
             # t2va requests run the official t2va blocks over the fl2va pipeline's components: one DiT in RAM.
             "workflows": ["t2va", "fl2va"],
         }
+        if assets.ref_fp8_dir is not None:
+            # transformer_ref is built on the first reference request and swapped with `transformer` both ways:
+            # two FP8 DiTs do not fit beside the rest in host RAM (not in Sana's 90 GB either).
+            flow.update(ref_fp8_dir=str(assets.ref_fp8_dir), ref_adaln_table=str(assets.ref_adaln_table),
+                        swap_ref_dit=True)
+            flow["workflows"].append("ref2va")
         if assets.fast_vae is not None:
             flow["fast_vae"] = {"code": str(assets.fast_vae / "code"),
                                 "vae_config": str(assets.h3_model / "vae" / "config.json"),
@@ -347,7 +365,7 @@ class SolH3Engine:
                 raise ValueError(f"{req.width}x{req.height}: both must be multiples of {CANVAS_MULTIPLE}")
             return req.width, req.height
         keyframe = req.first_frame or req.last_frame
-        if keyframe is None:
+        if keyframe is None or req.reference_images:
             return canvas(req.resolution, 16 / 9)
         from PIL import Image, ImageOps
         with Image.open(keyframe) as image:
@@ -355,12 +373,17 @@ class SolH3Engine:
         return canvas(req.resolution, w / h)
 
     def _condition(self, req: GenerationRequest, width: int, height: int, request_dir: Path) -> dict:
-        """Sana's ``local_conditioning`` for text and first/last-keyframe requests on an arbitrary canvas."""
+        """Sana's ``local_conditioning`` for text, first/last-keyframe and reference requests on any canvas."""
         import torch
         from runtime.qwen_ops.media import load_rgb, prepare_keyframe_image
         case = {"case_id": request_dir.name, "prompt": req.prompt, "seed": req.seed, "task": "t2va"}
         keyframes, anchors = [], []
-        if req.first_frame or req.last_frame:
+        if req.reference_images:
+            # Qwen sees each reference at the canvas's pixel budget (Sol-H3 Spark's ref2va "match"), not at a 2048
+            # short edge: two 2048-edge images overflow the card beside the 15.7 GB encoder.
+            case.update(task="ref2va", references=[{"type": "image", "path": p} for p in req.reference_images],
+                        reference_pixel_budget=height * width)
+        elif req.first_frame or req.last_frame:
             case.update(task="fl2va", keyframe_canvas=(height, width))
             for anchor, key, path in (("first", "first_frame", req.first_frame),
                                       ("last", "last_frame", req.last_frame)):
@@ -383,11 +406,20 @@ class SolH3Engine:
                "text_token_tags": payload["text_token_tags"], "height": height, "width": width}
         if keyframes:
             out.update(keyframes=keyframes, keyframe_anchors=tuple(anchors))
+        if req.reference_images:
+            out["reference_images"] = list(req.reference_images)
         return out
 
     def generate(self, req: GenerationRequest) -> GenerationResult:
         if self._flow is None:
             raise RuntimeError("load() has not run")
+        if req.reference_images:
+            if self.assets.ref_fp8_dir is None:
+                raise ValueError("reference images are off on this worker (SOLH3_REFERENCE=0)")
+            if req.first_frame or req.last_frame:
+                raise ValueError("reference images and first/last keyframes are separate modes; pass one or the other")
+            if len(req.reference_images) > MAX_REFERENCES:
+                raise ValueError(f"at most {MAX_REFERENCES} reference images")
         width, height = self.resolve_canvas(req)
         started = time.monotonic()
         request_dir = self._work / f"req-{uuid.uuid4().hex[:12]}"
@@ -422,6 +454,7 @@ def main() -> None:
     parser.add_argument("--resolution", choices=sorted(RESOLUTIONS), default=DEFAULT_RESOLUTION)
     parser.add_argument("--first-frame")
     parser.add_argument("--last-frame")
+    parser.add_argument("--reference", action="append", default=[], help="reference image; repeat for more")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--output", default="solh3.mp4")
     args = parser.parse_args()
@@ -434,7 +467,8 @@ def main() -> None:
     try:
         for i in range(args.repeat):
             result = engine.generate(GenerationRequest(prompt=args.prompt, seed=args.seed, resolution=args.resolution,
-                                                       first_frame=args.first_frame, last_frame=args.last_frame))
+                                                       first_frame=args.first_frame, last_frame=args.last_frame,
+                                                       reference_images=args.reference))
             Path(args.output).write_bytes(result.mp4)
             print(f"{args.output}: {result.width}x{result.height}, {result.seconds:.1f} s, {result.phases}")
     finally:

@@ -3,21 +3,22 @@
 A Campfire worker for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3)
 on NVIDIA's **Sol-H3 one stage** runtime from
 [NVlabs/Sana `sol-engine`](https://github.com/NVlabs/Sana/tree/sol-engine/models/minimax_h3/Sol-H3-ComfyUI),
-built on the `nura-campfire` SDK. Text-to-video and keyframe-to-video, 5-second
-clips with the stereo soundtrack H3 generates in the same pass, about
+built on the `nura-campfire` SDK. Text-, keyframe- and reference-image-to-video,
+5-second clips with the stereo soundtrack H3 generates in the same pass, about
 **80 s per 1344x768 clip on an RTX 5090** (vs. several minutes for 20 steps
 in [worker-minimax-h3](../worker-minimax-h3/README.md)).
 
 > **Model weights.** This repository contains no weights. On first launch the
 > worker downloads them from Hugging Face —
 > [`MiniMaxAI/MiniMax-H3`](https://huggingface.co/MiniMaxAI/MiniMax-H3) (the
-> 66 GB DiT, streamed and converted, plus 11 GB of VAEs and configs),
+> 66 GB `transformer` and the 66 GB `transformer_ref`, streamed and converted,
+> plus 11 GB of VAEs and configs),
 > [`videorebirth/hyperflow`](https://huggingface.co/videorebirth/hyperflow)
 > (2.8 GB),
 > [`Comfy-Org/MiniMax-H3`](https://huggingface.co/Comfy-Org/MiniMax-H3)'s
 > NVFP4 text encoder (15.7 GB) and
 > [`Efficient-Large-Model/Sol-H3-VAE`](https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE)
-> (6.5 GB) — and derives a merged FP8 checkpoint from them. Those weights are
+> (6.5 GB) — and derives merged FP8 checkpoints from them. Those weights are
 > distributed under their own licenses and terms, separate from this code; you
 > are responsible for reviewing them and complying with their legal
 > requirements, including any use restrictions, in your deployment. MiniMax's
@@ -51,6 +52,7 @@ Sana's `sol_h3_engine/hyperflow_worker.py` (the engine behind Sol-H3 Studio's
 |---|---|---|
 | DiT | MiniMax-H3 `transformer/` with Video Rebirth's **HyperFlow 8-step LoRA** merged in; the 300 block linears **FP8 W8A8** (per-tensor e4m3), token refiner BF16 | 21 GB in pinned host RAM, streamed to the card one block at a time (diffusers group offload); top-level params resident |
 | AdaLN | each block's `adaln_proj` (26 GB BF16) replaced by an **exact table** of its outputs for the 16 (timestep, endpoint) pair sets the 8-step schedule produces | 387 MB, with the blocks |
+| Reference DiT | MiniMax-H3's separate `transformer_ref` (Ref2VA), converted the same way; its table holds the 8 fl2va pair sets, which image-reference requests share | 21 GB on disk; **swapped** with the main DiT on demand (only one fits in host RAM) |
 | Attention | **Sol-Attn** sparse attention (steps 3-8, blocks 2-49, tau 1.0, diag threshold); **SageAttention 2++** for the dense rest | — |
 | Compile | regional `torch.compile` of each block kind; attention stays an opaque op | `TORCHINDUCTOR_CACHE_DIR` |
 | Text | Qwen3-VL-32B **NVFP4-AWQ** on ComfyUI's loader, in its own process | parked in host RAM between requests, 15.7 GB |
@@ -74,9 +76,17 @@ equivalence). For the undistilled model, use worker-minimax-h3.
 | `prompt` | required | The shots and the audio (dialogue, effects, music) in one block |
 | `first_frame` | – | Keyframe image URL (or data URL) the clip starts from; stretched onto the canvas |
 | `last_frame` | – | Keyframe the clip ends on; cover-cropped when there is a first frame, stretched when alone |
+| `reference_images` | `[]` | Up to 9 images (subjects, objects, scenes) the prompt refers to as `<Picture 1>`, `<Picture 2>`, … Not combined with keyframes |
 | `resolution` | `768p` | `768p` (1344x768 at 16:9) or `480p` (864x480), at the keyframe's aspect ratio when there is one |
 | `width`, `height` | derived | Both or neither, multiples of 32, at most 1344x768 worth of pixels; override `resolution` |
 | `seed` | `42` | |
+
+A reference request runs `transformer_ref`. The engine keeps one FP8 DiT in host
+RAM and swaps on the first request of the other kind (~20 s with the checkpoint
+in the page cache, about a minute from disk, each way), so a mixed queue pays
+it per switch; consecutive requests of one kind do not. Qwen sees each
+reference at the canvas's pixel budget; the canvas is the preset at 16:9
+unless `width`/`height` are given.
 
 There is no step count, clip length, or guidance: HyperFlow's grid is 8 steps,
 the schedule and the AdaLN table cover 5-second clips, and guidance is
@@ -93,7 +103,10 @@ Text-to-video, 1344x768, 121 frames + audio, model loaded:
 | 8 DiT steps | ~60 s |
 | Sol-H3-VAE decode | 11 s |
 | audio decode + MP4 | 2 s |
-| **request → MP4** | **~80 s** |
+| **request → MP4** | **~75-80 s** |
+
+Warm, other requests: first-frame 640x480 31 s; reference 864x480 36 s (+20 s
+when it swaps the DiT in).
 
 Sana reports 59-67 s for the same profile on a native-Linux 5090 host with
 90 GB of RAM (`Sol-H3-ComfyUI/docs/validation.md`), and 989 s for the
@@ -132,6 +145,7 @@ pages to swap on a 47 GB host). 64 GB of host RAM is comfortable.
 | `SOLH3_COMPILE` | `1` | regional `torch.compile` |
 | `SOLH3_DIT_ONLOAD` | `0` | `1`: whole DiT on the card while denoising instead of block streaming |
 | `SOLH3_WARMUP` | `1` | `0`: skip the warm-up request (the first job then compiles) |
+| `SOLH3_REFERENCE` | `1` | `0`: no reference images; skips `transformer_ref` (66 GB download, 21 GB on disk, 11 min of first boot) |
 | `SOLH3_DATA_DIR` | `$HF_HOME/sol-h3` | where the FP8 DiT, links and caches go |
 
 ## First boot
@@ -144,8 +158,9 @@ on the GPU (`W + B @ A` in fp32), quantised, and deleted; `adaln_proj` is set
 aside and replaced by the table, computed with the official module one call
 per forward's batch (block 0's replay is checked bit for bit). The pair sets
 come from HyperFlow's own planning functions and the real schedulers; the
-engine refuses any forward whose pair set is not in the table. About 13 min
-and ~85 GB of downloads at 120 MB/s; the result is 21 GB.
+engine refuses any forward whose pair set is not in the table. The same runs
+for `transformer_ref`. About 25 min and ~150 GB of downloads at 120 MB/s
+(13 min / 85 GB without reference mode); the result is 2 x 21 GB.
 
 ## Dependencies
 
@@ -177,6 +192,7 @@ uv run python -m solh3.prepare       # optional: first-boot preparation ahead of
 
 uv run python -m solh3.engine --prompt "a corgi surfing at sunset, waves crashing, gulls" --output t2v.mp4
 uv run python -m solh3.engine --prompt "the camera pushes in" --first-frame frame.png --resolution 480p
+uv run python -m solh3.engine --prompt "The woman from <Picture 1> walks into <Picture 2>" --reference a.png --reference b.png
 
 uv run python -m solh3.worker test_t2v.json
 uv run python -m solh3.worker test_i2v.json frame.png   # inlines the image as the first keyframe
@@ -203,7 +219,7 @@ docker buildx build --load -t worker-minimax-h3-sana:latest .
 
 ```yaml
 docker:
-  boot_timeout_seconds: 3600              # the first boot downloads ~85 GB and builds the FP8 DiT
+  boot_timeout_seconds: 3600              # the first boot downloads ~150 GB and builds two FP8 DiTs
 
 workers:
   minimax-h3-sana:
@@ -224,14 +240,15 @@ its own resource unit rather than sharing a GPU.
 
 ### Prepare the volume before Campfire launches it
 
-The first boot downloads ~85 GB, builds the FP8 DiT (~13 min) and compiles
+The first boot downloads ~150 GB, builds the two FP8 DiTs (~25 min) and compiles
 the DiT blocks, which is long for a boot timeout and for whoever sent the
 first job. Run the image once by hand against the **same volume** Campfire
 mounts (`hf-cache` above), with Campfire's worker stopped so the card and
 host RAM are free:
 
 ```bash
-# Downloads + the FP8 DiT and AdaLN table only (needs the GPU for the merge):
+# Downloads + the FP8 DiTs and AdaLN tables only (needs the GPU for the merge;
+# add --no-reference if the worker runs with SOLH3_REFERENCE=0):
 docker run --rm --device nvidia.com/gpu=all \
   -v hf-cache:/root/.cache/huggingface \
   worker-minimax-h3-sana:latest python -m solh3.prepare
