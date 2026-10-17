@@ -6,7 +6,7 @@
 #
 services:
   campfire:
-    image: campfire:latest
+    image: nura-campfire:latest
     container_name: campfire
     hostname: campfire            # required
     ports:
@@ -18,11 +18,11 @@ services:
       # An Showcraft user API key makes the server register itself with showcraft.
       # Can be specified in campfire.yaml
       CAMPFIRE_SHOWCRAFT_API_KEY: ${CAMPFIRE_SHOWCRAFT_API_KEY:-}
-      CAMPFIRE_DEPLOYMENTS_SOURCE: ${CAMPFIRE_WORKERS:-${PWD}/deployments}
+      CAMPFIRE_DEPLOYMENTS_SOURCE: ${CAMPFIRE_WORKERS:-${PWD}/workers}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./campfire.yaml:/etc/inferno/campfire.yaml:ro
-      - ${CAMPFIRE_WORKERS:-./deployments}:/deployments:ro
+      - ${CAMPFIRE_WORKERS:-./workers}:/workers:ro
       - campfire-data:/data
     networks:
       - campfire
