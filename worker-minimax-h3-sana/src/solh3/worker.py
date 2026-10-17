@@ -58,6 +58,8 @@ class SolH3Job(CatalogJob):
             "supports_audio_output": True,
             "min_reference_images": 0,
             "max_reference_images": MAX_REFERENCES,
+            # Reference images run MiniMax-H3's separate Ref2VA DiT, which takes no keyframes.
+            "supports_keyframes_with_references": False,
         },
     )
 
