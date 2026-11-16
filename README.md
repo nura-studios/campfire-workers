@@ -12,6 +12,7 @@ GPU workers. Each worker is a Docker image that serves one model.
 | [worker-minimax-h3](worker-minimax-h3/README.md) | MiniMax-H3 | Text/keyframe-to-video with audio, on ComfyUI's engine |
 | [worker-minimax-h3-sana](worker-minimax-h3-sana/README.md) | MiniMax-H3 (Sol-H3) | The same, ~80 s per clip on an RTX 5090: NVIDIA Sana's 8-step HyperFlow + FP8 + Sol-Attn runtime |
 | [worker-mlx-serve](worker-mlx-serve/README.md) | FLUX.2, Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3 | macOS: any image or video model served by MLX-Serve, chosen by `MLX_SERVE_MODEL` |
+| [worker-hunyuanvideo-15](worker-hunyuanvideo-15/README.md) | HunyuanVideo 1.5 | Text/image-to-video at 480p or 720p; DiT in F16 or GGUF Q8_0 / Q6_K / Q4_K_M; `fast` 480p profile (LightX2V 4-step t2v, step-distilled i2v); optional 720p / 1080p super-resolution; SageAttention |
 
 This page walks you from a fresh clone to generating images in Showcraft with
 the Qwen-Image-2.1 worker. To have an AI agent (Claude Code, Codex) do the

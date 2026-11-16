@@ -1,0 +1,83 @@
+[project]
+name = "hunyuanvideo15"
+version = "0.1.0"
+description = "HunyuanVideo 1.5 Campfire worker: text / image to video on ComfyUI's engine, DiT in F16 or GGUF Q8_0 / Q6_K / Q4_K_M"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    # The worker SDK. [gpu] reports VRAM in /x/info.
+    "nura-campfire[gpu]>=0.1.0",
+    # torch cu132 stack, the same as worker-minimax-h3 at the same ComfyUI rev:
+    # ComfyUI requires a cu130+ torch on 20-series and newer GPUs, and
+    # comfy-kitchen (imported by ComfyUI's ops) dlopens libcublasLt.so.13.
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    # ComfyUI itself is not pip-installable (flat layout, no build backend); the
+    # Dockerfile bakes a checkout at the rev pinned in comfy_env.py into the
+    # image, with ComfyUI-GGUF in its custom_nodes. These are ComfyUI's runtime
+    # dependencies (requirements.txt minus the
+    # frontend, workflow-templates and embedded-docs packages, which a headless
+    # engine never imports).
+    "torchsde",
+    "numpy>=1.25.0",
+    "einops",
+    "transformers>=5.12.1",
+    "tokenizers>=0.13.3",
+    "sentencepiece",
+    "safetensors>=0.4.2",
+    "aiohttp>=3.11.8",
+    "yarl>=1.18.0",
+    "pyyaml",
+    "pillow",
+    "scipy",
+    "tqdm",
+    "psutil",
+    "alembic",
+    "SQLAlchemy>=2.0.0",
+    "filelock",
+    "av>=17.0.0",
+    "comfy-kitchen==0.2.37",
+    "comfy-aimdo==0.5.5",
+    "requests",
+    "simpleeval>=1.0.0",
+    "blake3",
+    "kornia>=0.7.1",
+    "spandrel",
+    "pydantic~=2.0",
+    "pydantic-settings~=2.0",
+    "huggingface-hub[hf_xet]>=1.32",
+    # ComfyUI-GGUF's runtime dependency: the GGUF reader for the Q8_0 / Q6_K /
+    # Q4_K_M DiTs (dequantisation itself is ComfyUI-GGUF's torch code).
+    "gguf>=0.17.1",
+    # SageAttention 2.2 (INT8 QK, FP8 PV): ComfyUI's attention when
+    # HYV15_ATTENTION is auto or sage. A source-only CUDA extension: built for
+    # sm_120 against the pinned torch into wheels/ (Dockerfile stage `sage`,
+    # or scripts/build_sage_wheel.sh locally).
+    "sageattention",
+]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+# torch 2.13+cu132 pins nvidia-cudnn-cu13==9.20.0.48, which omits
+# libcudnn_engines_tensor_ir (CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH at the
+# first SDPA). 9.24.0.43 ships it and matches torch 2.13 / cuDNN 9.24.
+override-dependencies = ["nvidia-cudnn-cu13==9.24.0.43; sys_platform == 'linux'"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hunyuanvideo15"]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
+# Relative path source: the Dockerfile puts the wheel it builds at this path.
+sageattention = { path = "wheels/sageattention-2.2.0-cp312-cp312-linux_x86_64.whl" }
