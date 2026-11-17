@@ -13,7 +13,9 @@ GPU workers. Each worker is a Docker image that serves one model.
 | [worker-minimax-h3-sana](worker-minimax-h3-sana/README.md) | MiniMax-H3 (Sol-H3) | The same, ~80 s per clip on an RTX 5090: NVIDIA Sana's 8-step HyperFlow + FP8 + Sol-Attn runtime |
 
 This page walks you from a fresh clone to generating images in Showcraft with
-the Qwen-Image-2.1 worker. To build your own worker, see
+the Qwen-Image-2.1 worker. To have an AI agent (Claude Code, Codex) do the
+whole setup for you, picking workers that fit your GPU, use the
+[campfire-setup skill](skill/README.md). To build your own worker, see
 [README_WORKERS.md](README_WORKERS.md).
 
 ## What you need

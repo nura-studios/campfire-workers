@@ -1,0 +1,6 @@
+# Codex / ChatGPT metadata. The instructions themselves are SKILL.md.
+interface:
+  display_name: "Campfire Setup"
+  short_description: "Install Campfire on this machine, pick workers for its GPU, and connect it to Showcraft"
+policy:
+  allow_implicit_invocation: true

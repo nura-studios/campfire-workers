@@ -1,0 +1,34 @@
+# Campfire in a container. It starts the worker containers itself through
+# the Docker socket, on the `campfire` network. Secrets come from .env next
+# to this file (CAMPFIRE_SHOWCRAFT_API_KEY, optionally CAMPFIRE_API_KEY).
+#
+#   docker compose up -d            # start
+#   docker compose logs -f campfire # follow the log
+#   docker compose down             # stop Campfire and its workers
+services:
+  campfire:
+    image: ghcr.io/nura-studios/nura-campfire:latest
+    container_name: campfire
+    hostname: campfire              # required: workers post results to http://campfire:8080
+    command: ["-config", "/etc/campfire/campfire.yaml"]
+    ports:
+      - "127.0.0.1:3001:3001"       # the dashboard, on this machine only
+    environment:
+      CAMPFIRE_API_KEY: ${CAMPFIRE_API_KEY:-}            # empty: generated on first start, kept in /data/api_key
+      CAMPFIRE_SHOWCRAFT_API_KEY: ${CAMPFIRE_SHOWCRAFT_API_KEY:-}
+      CAMPFIRE_DEPLOYMENTS_SOURCE: ${CAMPFIRE_WORKERS:?set CAMPFIRE_WORKERS in .env}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./campfire.yaml:/etc/campfire/campfire.yaml:ro
+      - ${CAMPFIRE_WORKERS}:/workers:ro
+      - campfire-data:/data
+    networks:
+      - campfire
+    restart: __RESTART__            # "unless-stopped" to start with Docker, else "no"
+
+networks:
+  campfire:
+    name: campfire                  # must match docker.network in campfire.yaml
+
+volumes:
+  campfire-data:

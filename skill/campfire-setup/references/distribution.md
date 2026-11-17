@@ -1,0 +1,65 @@
+# Where the Campfire artifacts come from
+
+This file is the only place that says where artifacts live. Update it here
+when the distribution changes.
+
+- **Campfire itself is prebuilt.** It is a published Docker image on
+  Linux/Windows and a binary that ships with the skill on macOS. Never build
+  Campfire from source and never look for its source.
+- **Workers are samples that the user builds.** Their sources ship with
+  the skill download. Worker images are not published, because each model's
+  weights have their own license: the user builds the image on their own
+  machine, and the worker downloads the weights itself on first boot. Never
+  try to pull a worker image from a registry, and never clone a repository
+  to get worker sources.
+
+If something below can't be found, stop and tell the user what is missing
+and where you looked. Don't guess other locations or search online.
+
+## Finding the skill download
+
+The worker sources (and on macOS the Campfire binary) come with the skill
+download. Look for them, in this order:
+
+1. inside this skill's directory and its parent directory, including
+   subdirectories such as `workers/`, `dist/` or `bin/`,
+2. in `~/Downloads` (on Windows also the Windows Downloads folder, which is
+   `/mnt/c/Users/<name>/Downloads` from WSL),
+3. otherwise ask the user where they saved the download.
+
+Archives (`.zip`, `.tar.gz`) may need unpacking first. Confirm with the user
+before using what you found, especially if there are several versions;
+prefer the newest.
+
+## Campfire
+
+| Platform | Artifact |
+|---|---|
+| Linux, Windows | Docker image `ghcr.io/nura-studios/nura-campfire:latest` (public: `docker pull`) |
+| macOS | an archive named like `campfire_<version>_darwin_arm64.tar.gz` containing a `campfire` executable, or the executable itself, from the skill download. A `SHA256SUMS` file may sit next to it |
+
+## Worker sources
+
+Each worker is a directory named after it, from the skill download:
+
+| Worker (`workers:` key) | Source directory | Built as |
+|---|---|---|
+| `qwen-image-21` | `worker-qwen-image-21/` | Docker image `worker-qwen-image-21:latest` |
+| `ideogram-4` | `worker-ideogram-4/` | Docker image `worker-ideogram-4:latest` |
+| `ltx25` | `worker-ltx25/` | Docker image `worker-ltx25:latest` |
+| `minimax-h3` | `worker-minimax-h3/` | Docker image `worker-minimax-h3:latest` |
+| `minimax-h3-sana` | `worker-minimax-h3-sana/` | Docker image `worker-minimax-h3-sana:latest` |
+| `minimax-h3-metal` | `worker-minimax-h3-metal/` | no image: a host process on macOS (`uv sync`) |
+
+A Docker worker's directory has a `Dockerfile`, `pyproject.toml` and
+`src/`; the Metal worker's has `pyproject.toml`, `uv.lock` and `src/`. Each
+has a `README.md`. Read it before setting the worker up: it is the source of
+truth for build prerequisites, environment variables and memory needs, and
+it overrides `workers.md` if they disagree.
+
+Copy the chosen worker directories to `~/campfire/workers-src/` (macOS:
+`~/campfire/worker-minimax-h3-metal`), so the setup doesn't depend on the
+download folder staying where it is.
+
+The `h3` engine the Metal worker drives is a public project
+(https://github.com/antirez/h3.c), fetched with `git`.
