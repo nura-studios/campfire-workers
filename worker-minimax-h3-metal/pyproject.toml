@@ -12,10 +12,6 @@ dev = [
     "pytest>=8",
 ]
 
-# nura-campfire is not published; use the Inferno checkout's SDK.
-[tool.uv.sources]
-nura-campfire = { path = "../../../n/inferno/flare_workers/nura-campfire", editable = true }
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

@@ -667,7 +667,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "nura-campfire", editable = "../../../n/inferno/flare_workers/nura-campfire" }]
+requires-dist = [{ name = "nura-campfire", specifier = ">=0.1,<0.2" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
@@ -1136,7 +1136,7 @@ wheels = [
 [[package]]
 name = "nura-campfire"
 version = "0.1.0"
-source = { editable = "../../../n/inferno/flare_workers/nura-campfire" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "arguably" },
@@ -1151,40 +1151,9 @@ dependencies = [
     { name = "soundfile" },
     { name = "uvicorn", extra = ["standard"] },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.12" },
-    { name = "arguably", specifier = ">=1.3.0" },
-    { name = "fastapi" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "numpy" },
-    { name = "nvidia-ml-py", marker = "extra == 'gpu'", specifier = ">=13" },
-    { name = "opentelemetry-exporter-otlp-proto-http", marker = "extra == 'tracing'", specifier = ">=1.27.0" },
-    { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'tracing'", specifier = ">=0.48b0" },
-    { name = "opentelemetry-processor-baggage", marker = "extra == 'tracing'", specifier = ">=0.48b0" },
-    { name = "opentelemetry-sdk", marker = "extra == 'tracing'", specifier = ">=1.27.0" },
-    { name = "pathspec", specifier = ">=0.12.1" },
-    { name = "pillow", specifier = ">=11.3.0" },
-    { name = "pydantic", specifier = ">=2" },
-    { name = "requests", specifier = ">=2.32.4" },
-    { name = "scipy", marker = "extra == 'audio'" },
-    { name = "soundfile", specifier = ">=0.13.1" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
-    { name = "uvloop", marker = "sys_platform != 'win32' and extra == 'fast'", specifier = ">=0.22.1" },
-]
-provides-extras = ["audio", "tracing", "gpu", "fast"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "common-expression-language", specifier = ">=0.10" },
-    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.27.0" },
-    { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.48b0" },
-    { name = "opentelemetry-processor-baggage", specifier = ">=0.48b0" },
-    { name = "opentelemetry-sdk", specifier = ">=1.27.0" },
-    { name = "pyright", specifier = ">=1.1.403" },
-    { name = "pytest", specifier = ">=8.4.1" },
-    { name = "scipy" },
+sdist = { url = "https://files.pythonhosted.org/packages/e4/63/1db29150068bdf0204ff96b6713591d26ea3699ccf7b375c14a4742cae23/nura_campfire-0.1.0.tar.gz", hash = "sha256:d6ae6fa67570907a544ab342d7718543240bbac341215b16e8e0a70ddb974683", size = 276925, upload-time = "2026-10-16T16:53:14.331Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/a6/191bd6566b4413d27d39acc1d94a3fa95a3301d90a892a7ad776026a4256/nura_campfire-0.1.0-py3-none-any.whl", hash = "sha256:1656a1008195851fdf064ced0de73d72f196ed0d043558b7c3f532de518bb454", size = 93706, upload-time = "2026-10-16T16:53:13.065Z" },
 ]
 
 [[package]]
