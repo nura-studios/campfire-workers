@@ -1,0 +1,58 @@
+# Campfire on this Mac, no Docker: each worker is a host process
+# (`source: command`) that forwards its jobs to MLX-Serve on localhost.
+# Copy to campfire.yaml; paths are relative to this file.
+#
+#   campfire -config campfire.yaml
+#
+# One worker entry per MLX-Serve model. They all run this same project;
+# MLX_SERVE_MODEL picks the model, and with it the options the worker offers.
+# Worker logs: tmp/campfire/workers/<instance>.log
+
+server:
+  name: campfire-mlx
+  listen: ":8080"
+  data_dir: tmp/campfire
+  deployments_dir: tmp/campfire
+
+showcraft:
+  api_key: nu_live_....
+
+dashboard:
+  enabled: false
+
+workers:
+  mlx-krea-2: &mlx-serve
+    source: command
+    dir: .
+    command: [uv, run, --frozen, campfire-cli, serve, -w, MlxServeWorker]
+    meta_command: [uv, run, --frozen, campfire-cli, meta, -w, MlxServeWorker]
+    env:
+      PYTHONUNBUFFERED: "1"            # so the worker log tails live
+      MLX_SERVE_MODEL: krea/Krea-2-Turbo
+      # MLX_SERVE_URL: http://127.0.0.1:11234
+      # MLX_SERVE_PROFILE: krea-2      # only for an id the worker cannot place
+
+  # The same worker again, for other models: only env differs.
+  mlx-flux2-klein:
+    <<: *mlx-serve
+    env:
+      PYTHONUNBUFFERED: "1"
+      MLX_SERVE_MODEL: mlx-community/flux2-klein-4b-4bit
+      # MLX_SERVE_LORA_DIR: /Users/me/loras   # *.safetensors offered as `loras`
+
+  mlx-minimax-h3:
+    <<: *mlx-serve
+    env:
+      PYTHONUNBUFFERED: "1"
+      MLX_SERVE_MODEL: ddalcu/MiniMax-H3-MLX-Serve-4bit
+
+worker_groups:
+  # MLX-Serve runs one generation at a time on one GPU, so the workers share
+  # a single slot: Campfire runs one of them at a time.
+  mlx:
+    available_resource: 1.0
+    idle_seconds: 1800
+    workers:
+      mlx-krea-2: {}
+      mlx-flux2-klein: {}
+      mlx-minimax-h3: {}
