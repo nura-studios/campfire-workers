@@ -61,6 +61,33 @@ for t in docker git uv ffmpeg ffprobe curl; do
   if have "$t"; then echo "$t: $(command -v "$t")"; else echo "$t: missing"; fi
 done
 
+if [ "$os" = "Darwin" ]; then
+  section "MLX-Serve"
+  app=/Applications/MLX-Serve.app
+  if [ -d "$app" ]; then echo "app: $app"; else echo "app: not installed"; fi
+  if have mlx-serve; then echo "cli: $(command -v mlx-serve)"
+  elif [ -x "$app/Contents/MacOS/mlx-serve" ]; then echo "cli: $app/Contents/MacOS/mlx-serve (not on PATH)"
+  else echo "cli: missing"; fi
+  url="${MLX_SERVE_URL:-http://127.0.0.1:11234}"
+  if models=$(curl -fsS -m 5 "$url/v1/models" 2>/dev/null); then
+    echo "server: running at $url"
+    # One line per image/video model: id, capabilities, size on disk.
+    printf '%s' "$models" | /usr/bin/python3 -c '
+import json, sys
+found = False
+for m in json.load(sys.stdin).get("data") or []:
+    caps = [c for c in (m.get("capabilities") or []) if c in ("image", "video")]
+    if caps:
+        found = True
+        print("model: %s | %s | %.1f GB" % (m.get("id"), ",".join(caps), (m.get("bytes_on_disk") or 0) / 2**30))
+if not found:
+    print("models: no image or video model downloaded")
+' 2>/dev/null || echo "models: could not parse $url/v1/models"
+  else
+    echo "server: not answering at $url"
+  fi
+fi
+
 section "Docker"
 if have docker; then
   echo "client: $(docker version --format '{{.Client.Version}}' 2>/dev/null)"

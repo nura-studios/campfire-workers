@@ -2,13 +2,15 @@
 
 The workers are samples that ship as source with the skill download
 (`distribution.md`). On Linux/Windows the user builds each one into a Docker
-image on their machine; on macOS the only worker runs as a host process.
+image on their machine; on macOS the workers run as host processes and the
+models run in MLX-Serve.
 Each worker's own `README.md` is the source of truth: read it before setting
 the worker up, and prefer it over this file if they disagree.
 
-Weights are never in the images: each worker downloads them from Hugging Face
-on its first boot into a shared `hf-cache` Docker volume, so they survive
-restarts and image updates. Disk figures below are weights; add roughly
+Weights are never in the Docker images: each Docker worker downloads them
+from Hugging Face on its first boot into a shared `hf-cache` Docker volume,
+so they survive restarts and image updates. (On macOS, MLX-Serve downloads
+and keeps the weights: see the macOS section.) Disk figures below are weights; add roughly
 10-20 GB per worker image, plus the build cache (an estimate: check with
 `docker system df` after a build).
 
@@ -25,7 +27,8 @@ restarts and image updates. Disk figures below are weights; add roughly
 | `ltx25` | Text/image-to-video with audio | Linux/Win | 32 GB | Blackwell for the default `nvfp4`; others use `fp8`; driver ≥ 580 | 32 GB (nvfp4), 48 GB+ (fp8/bf16 streamed) | ~49 GB | **required, gated** | LTX license |
 | `minimax-h3` | Text/keyframe-to-video with audio | Linux/Win | 32 GB | driver ≥ 580; sized for RTX 5090 | 64 GB (bf16 profile streams from RAM) | ~42 GB (64 GB bf16) | optional | **MiniMax H3 Community Licence** (deployment and output restrictions) |
 | `minimax-h3-sana` | The same as minimax-h3, ~80 s per clip | Linux/Win | 32 GB, whole card | **Blackwell only** (sm_120 kernels), driver ≥ 580 | 46 GB minimum, 64 GB comfortable | ~150 GB download | optional | **MiniMax H3 Community Licence** |
-| `minimax-h3-metal` | Text/keyframe/reference-to-video with audio | macOS, Apple Silicon | n/a (streams the model from SSD, ~2 GiB resident) | Metal | 32 GB+ unified recommended | ~40 GB+ (see h3.c) | no | **MiniMax H3 Community Licence** |
+| `mlx-<model>` (`worker-mlx-serve`, one entry per model) | Image and video models served by MLX-Serve: FLUX.2 klein, Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3 | macOS 26.2+, Apple Silicon | n/a (unified memory) | Metal, through MLX-Serve | depends on the model: see the macOS section | per model, in `~/.mlx-serve/models` | no | per model: check its Hugging Face page |
+| `minimax-h3-metal` | Text/keyframe/reference-to-video with audio (h3.c). Alternative to MLX-Serve, only on request | macOS, Apple Silicon | n/a (streams the model from SSD, ~2 GiB resident) | Metal | 32 GB+ unified recommended | ~40 GB+ (see h3.c) | no | **MiniMax H3 Community Licence** |
 
 `minimax-h3` and `minimax-h3-sana` serve the same model; pick one (sana is
 much faster on Blackwell; minimax-h3 is the fallback elsewhere).
@@ -57,9 +60,9 @@ Per NVIDIA GPU (each becomes its own worker group):
 - **Several GPUs**: one group per GPU (`docker.gpus: device=N`). A worker can
   be listed in several groups to run on each. Put the heavy video worker on
   the biggest card.
-- **Apple Silicon**: only `minimax-h3-metal`. Recommend it for M-series Macs
-  with 32 GB+ unified memory and a fast internal SSD; on less, warn that it
-  will be slow. Intel Macs: nothing.
+- **Apple Silicon**: `worker-mlx-serve`, with the models chosen as the
+  macOS section below describes. Offer `minimax-h3-metal` only if the user
+  asks for the h3.c worker. Intel Macs: nothing.
 
 ## Docker worker snippets (Linux/Windows)
 
@@ -182,9 +185,120 @@ first download (1200 s default; ~1 h for a 50 GB download at 15 MB/s).
 Under Podman instead of Docker, `gpus` is ignored; add
 `devices: [nvidia.com/gpu=all]` to the group's `docker:` section.
 
-## macOS worker: minimax-h3-metal
+## macOS workers: MLX-Serve
 
-A host process (`source: command`) that runs the `h3` binary from
+On a Mac the models run in [MLX-Serve](https://github.com/ddalcu/mlx-serve),
+which the user installs and which downloads and holds the weights.
+`worker-mlx-serve` runs no model itself: it is a host process
+(`source: command`) that forwards each job to MLX-Serve on
+`http://127.0.0.1:11234`. One `workers:` entry per MLX-Serve model, all
+running the same project; `MLX_SERVE_MODEL` selects the model, and with it
+the options the worker offers in Showcraft. Its `README.md` lists the
+profiles, what each takes, and every environment variable.
+
+Prerequisites on the Mac: Apple Silicon, macOS 26.2 or later (MLX-Serve's
+requirement), `uv`, and `ffmpeg` on `PATH` for the video models.
+
+### Choosing models
+
+What the user picks on a Mac is models, not workers. The worker serves
+these families; the ids are examples, and any MLX-Serve model of the same
+family works:
+
+| Family (profile) | Kind | Example model id | Notes |
+|---|---|---|---|
+| FLUX.2 klein (`flux2`, `flux2-base`) | image | `mlx-community/flux2-klein-4b-4bit`, `mflux/flux2-klein-9b-base-q4` | edits, LoRAs; the 4-bit 4B is a few GB, the smallest here |
+| Krea 2 (`krea-2`) | image | `krea/Krea-2-Turbo` | |
+| Mage-Flow (`mage-flow`, `mage-flow-edit`) | image | `microsoft/Mage-Flow-Turbo` | fixed 4 steps |
+| Qwen-Image (`qwen-image`) | image | `mlx-community/Qwen-Image-2.1-4bit` | edits with up to 10 images, transparency |
+| MOSS-Image (`moss-image`) | image | `mlx-community/MOSS-Image-SFT-bf16` | |
+| LTX (`ltx`, `ltx-2.5`) | video with audio | `dgrauet/ltx-2.3-mlx-q4`, `ddalcu/LTX-2.5-MLX-Serve-8bit` | |
+| MiniMax-H3 (`minimax-h3`, `minimax-h3-ref2va`, `fasth3-omni`) | video with audio | `ddalcu/MiniMax-H3-MLX-Serve-4bit` | MiniMax H3 Community Licence |
+
+Build the proposal like this:
+
+1. Start from what MLX-Serve already has (the detection output's
+   `MLX-Serve` section, or `GET /v1/models`): every model with an `image` or
+   `video` capability whose family is in the table can be offered at no
+   download cost. Chat models are not served by this worker.
+2. Offer models to download. This file gives no sizes, because they change
+   with each quantization: look each candidate's size up before proposing it
+   (the Files tab of `https://huggingface.co/<id>`, or the sum of the sizes
+   in `curl -s "https://huggingface.co/api/models/<id>?blobs=true"`). If you
+   can't look it up, say the size is unknown; don't estimate it.
+3. Fit to memory. MLX-Serve loads a model into unified memory and refuses a
+   load that doesn't fit what is free, keeping part of the RAM for macOS (an
+   eighth, between 2 and 8 GB). So a model's size on disk must be clearly
+   below `ram_gb`, and other apps take their share. Recommend models at up
+   to about half of `ram_gb`; mark larger ones "may not fit". These are rules
+   of thumb, so say so. The MLX-Serve app itself suggests models that fit
+   the Mac; prefer its advice when the user has it open.
+4. Recommend one image model (a FLUX.2 klein 4-bit or Krea 2 Turbo is a
+   reasonable default) and, if memory and disk allow, one video model. More
+   models cost disk only: MLX-Serve runs one generation at a time, and
+   Campfire runs the workers one at a time in a single group.
+5. Tell the user each model has its own license on its Hugging Face page
+   (some are non-commercial; MiniMax-H3 has the MiniMax H3 Community
+   Licence), and that they are responsible for complying.
+
+Use the model id exactly as MLX-Serve lists it after the download, not as
+written above.
+
+### Snippet
+
+Worker keys are yours to choose: `mlx-<short model name>`, lowercase with
+dashes.
+
+```yaml
+workers:
+  mlx-krea-2:
+    source: command
+    dir: /Users/<user>/campfire/worker-mlx-serve
+    command: [uv, run, --frozen, campfire-cli, serve, -w, MlxServeWorker]
+    meta_command: [uv, run, --frozen, campfire-cli, meta, -w, MlxServeWorker]
+    env:
+      PYTHONUNBUFFERED: "1"
+      MLX_SERVE_MODEL: krea/Krea-2-Turbo
+      # MLX_SERVE_PROFILE: krea-2          # only for an id the worker cannot place by name
+      # MLX_SERVE_URL: http://127.0.0.1:11234
+      # MLX_SERVE_API_KEY: ...             # for a server that requires a key
+      # MLX_SERVE_PRELOAD: "1"             # load the model when the worker starts
+
+  # The same again for each other model: only the key and MLX_SERVE_MODEL differ.
+  mlx-minimax-h3:
+    source: command
+    dir: /Users/<user>/campfire/worker-mlx-serve
+    command: [uv, run, --frozen, campfire-cli, serve, -w, MlxServeWorker]
+    meta_command: [uv, run, --frozen, campfire-cli, meta, -w, MlxServeWorker]
+    env:
+      PYTHONUNBUFFERED: "1"
+      MLX_SERVE_MODEL: ddalcu/MiniMax-H3-MLX-Serve-4bit
+
+worker_groups:
+  # MLX-Serve runs one generation at a time, so the workers share one slot.
+  mlx:
+    available_resource: 1.0
+    idle_seconds: 1800
+    workers:
+      mlx-krea-2: {}
+      mlx-minimax-h3: {}
+```
+
+`dir` must be an absolute path (`~` is not expanded). Command workers
+inherit Campfire's environment, so `PATH` must contain `uv` and `ffmpeg`
+when Campfire starts; under launchd set `PATH` explicitly (see
+`macos-setup.md`). For FLUX.2 models, `MLX_SERVE_LORA_DIR` (an absolute
+folder of `.safetensors` files) offers LoRAs.
+
+When a worker starts, its `warm_up` checks that MLX-Serve is up and lists
+the model as the right kind; if not, it fails and its log
+(`<data_dir>/workers/<instance>.log`) names the models MLX-Serve does have.
+With `prewarm: true` each worker boots once at startup, which runs that
+check; it downloads nothing, since the models are already in MLX-Serve.
+
+### Alternative: minimax-h3-metal
+
+Only on request. A host process (`source: command`) that runs the `h3` binary from
 https://github.com/antirez/h3.c with the original BF16 weights streamed from
 the SSD. Prerequisites on the Mac:
 

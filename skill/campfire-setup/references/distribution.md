@@ -49,17 +49,26 @@ Each worker is a directory named after it, from the skill download:
 | `ltx25` | `worker-ltx25/` | Docker image `worker-ltx25:latest` |
 | `minimax-h3` | `worker-minimax-h3/` | Docker image `worker-minimax-h3:latest` |
 | `minimax-h3-sana` | `worker-minimax-h3-sana/` | Docker image `worker-minimax-h3-sana:latest` |
+| `mlx-<model>` (one entry per model) | `worker-mlx-serve/` | no image: a host process on macOS (`uv sync`) |
 | `minimax-h3-metal` | `worker-minimax-h3-metal/` | no image: a host process on macOS (`uv sync`) |
 
 A Docker worker's directory has a `Dockerfile`, `pyproject.toml` and
-`src/`; the Metal worker's has `pyproject.toml`, `uv.lock` and `src/`. Each
+`src/`; a macOS worker's has `pyproject.toml`, `uv.lock` and `src/`. Each
 has a `README.md`. Read it before setting the worker up: it is the source of
 truth for build prerequisites, environment variables and memory needs, and
 it overrides `workers.md` if they disagree.
 
 Copy the chosen worker directories to `~/campfire/workers-src/` (macOS:
-`~/campfire/worker-minimax-h3-metal`), so the setup doesn't depend on the
-download folder staying where it is.
+`~/campfire/worker-mlx-serve`), so the setup doesn't depend on the download
+folder staying where it is.
 
-The `h3` engine the Metal worker drives is a public project
-(https://github.com/antirez/h3.c), fetched with `git`.
+## Third-party software on macOS
+
+These are public projects, not part of the skill download:
+
+- **MLX-Serve** (https://github.com/ddalcu/mlx-serve), which runs the models
+  for `worker-mlx-serve`: installed with Homebrew or its DMG, as
+  `macos-setup.md` describes. It downloads the model weights itself, from
+  Hugging Face, into `~/.mlx-serve/models`.
+- **h3.c** (https://github.com/antirez/h3.c), the engine the
+  `minimax-h3-metal` worker drives: fetched with `git`.

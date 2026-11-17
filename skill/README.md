@@ -15,9 +15,11 @@ installs everything:
   `ghcr.io/nura-studios/nura-campfire` Docker image, plus the chosen worker
   images, which it builds on the machine from the worker sources. On
   Windows the setup runs inside WSL2 with Docker Desktop.
-- **macOS (Apple Silicon):** the native `campfire` binary, with the Metal
-  worker (`worker-minimax-h3-metal`) as a host process. Both come with the
-  skill download.
+- **macOS (Apple Silicon):** the native `campfire` binary, with
+  `worker-mlx-serve` as a host process; both come with the skill download.
+  The models themselves (FLUX.2 klein, Krea 2, Qwen-Image, LTX, MiniMax-H3
+  and others) run in [MLX-Serve](https://github.com/ddalcu/mlx-serve), which
+  the skill installs and downloads the chosen models into.
 
 Campfire is prebuilt; the skill never builds it or looks for its source.
 Worker images are not published (they are samples, and each model's weights
@@ -88,7 +90,7 @@ campfire-setup/
   references/distribution.md    where the Campfire and worker artifacts come from
   references/workers.md         every worker's requirements and the rules for proposing them
   references/docker-setup.md    Linux and Windows (WSL2 + Docker Desktop) install
-  references/macos-setup.md     macOS native install, launchd
+  references/macos-setup.md     macOS native install, MLX-Serve, launchd
   references/troubleshooting.md common failures and fixes
   assets/                       docker-compose.yaml and campfire.yaml templates
 ```
