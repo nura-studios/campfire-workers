@@ -4,7 +4,8 @@ This file is the only place that says where artifacts live. Update it here
 when the distribution changes.
 
 - **Campfire itself is prebuilt.** It is a published Docker image on
-  Linux/Windows and a binary that ships with the skill on macOS. Never build
+  Linux/Windows and, on macOS, a binary downloaded from the releases of the
+  public `nura-studios/campfire-workers` repository on GitHub. Never build
   Campfire from source and never look for its source.
 - **Workers are samples that the user builds.** Their sources ship with
   the skill download. Worker images are not published, because each model's
@@ -14,12 +15,13 @@ when the distribution changes.
   to get worker sources.
 
 If something below can't be found, stop and tell the user what is missing
-and where you looked. Don't guess other locations or search online.
+and where you looked. Don't guess other locations or search online: the
+only download locations are the ones this file names.
 
 ## Finding the skill download
 
-The worker sources (and on macOS the Campfire binary) come with the skill
-download. Look for them, in this order:
+The worker sources come with the skill download. (The Campfire binary does
+not: see the next section.) Look for them, in this order:
 
 1. inside this skill's directory and its parent directory, including
    subdirectories such as `workers/`, `dist/` or `bin/`,
@@ -36,7 +38,34 @@ prefer the newest.
 | Platform | Artifact |
 |---|---|
 | Linux, Windows | Docker image `ghcr.io/nura-studios/nura-campfire:latest` (public: `docker pull`) |
-| macOS | an archive named like `campfire_<version>_darwin_arm64.tar.gz` containing a `campfire` executable, or the executable itself, from the skill download. A `SHA256SUMS` file may sit next to it |
+| macOS | the release asset `campfire_<version>_darwin_arm64.tar.gz`, which unpacks to `campfire_<version>_darwin_arm64/campfire` |
+
+### The binary releases
+
+The binaries are assets of the latest release at
+https://github.com/nura-studios/campfire-workers/releases/latest (public; no login
+needed). Release tags look like `release/v0.1.1`, and each release has:
+
+| Asset | For |
+|---|---|
+| `campfire_<version>_darwin_arm64.tar.gz` | macOS, Apple Silicon |
+| `campfire_<version>_linux_amd64.tar.gz` | Linux x86-64 |
+| `campfire_<version>_linux_arm64.tar.gz` | Linux arm64 |
+| `campfire_<version>_windows_amd64.zip` | Windows x86-64 |
+| `SHA256SUMS` | checksums of all of the above |
+
+Only the macOS setup uses a binary; Linux and Windows use the Docker image.
+Download the binary yourself, as `macos-setup.md` step 3 shows, and always
+check it against `SHA256SUMS`. The asset names carry the version, so read
+the asset URLs from the GitHub API
+(`https://api.github.com/repos/nura-studios/campfire-workers/releases/latest`)
+instead of building them by hand.
+
+If the download fails (no network, GitHub rate limit), ask the user to
+download the archive and `SHA256SUMS` from the releases page in a browser,
+then use those files. If the user has already downloaded an archive (for
+example in `~/Downloads`), you may use it, but prefer the latest release
+when it is newer.
 
 ## Worker sources
 

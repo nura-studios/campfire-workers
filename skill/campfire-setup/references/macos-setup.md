@@ -94,16 +94,22 @@ image and video models it has. Skip what is already done.
 
 ## 3. Install the Campfire binary
 
-The binary comes with the skill download; never build it. Find it as
-`distribution.md` describes (an archive like
-`campfire_<version>_darwin_arm64.tar.gz`, or a bare `campfire` executable)
-and install it to `~/campfire/bin/campfire`:
+The binary is prebuilt; never build it. Download the latest release from
+the public `nura-studios/campfire-workers` repository on GitHub
+(`distribution.md` lists the assets), check it, and install it to
+`~/campfire/bin/campfire`:
 
 ```bash
-src=/path/to/campfire_<version>_darwin_arm64.tar.gz     # what you found
-mkdir -p ~/campfire/bin
-# If a SHA256SUMS file sits next to it, check it first; stop on a mismatch:
-(cd "$(dirname "$src")" && grep "$(basename "$src")" SHA256SUMS | shasum -a 256 -c -)
+dl=~/campfire/download && mkdir -p "$dl" ~/campfire/bin && cd "$dl"
+# The asset names carry the version, so take the URLs from the latest release:
+curl -fsSL https://api.github.com/repos/nura-studios/campfire-workers/releases/latest \
+  | grep -o '"browser_download_url": *"[^"]*"' | cut -d'"' -f4 \
+  | grep -E '(darwin_arm64\.tar\.gz|/SHA256SUMS)$' > urls.txt
+cat urls.txt                              # expect exactly two lines
+while read -r url; do curl -fL -O "$url"; done < urls.txt
+src=$(ls campfire_*_darwin_arm64.tar.gz | sort -V | tail -1)
+# Check it; stop on a mismatch:
+grep "$src" SHA256SUMS | shasum -a 256 -c -
 tmp=$(mktemp -d) && tar -xzf "$src" -C "$tmp"
 cp "$(find "$tmp" -type f -name campfire -perm -u+x | head -1)" ~/campfire/bin/campfire
 chmod +x ~/campfire/bin/campfire
@@ -111,13 +117,17 @@ xattr -d com.apple.quarantine ~/campfire/bin/campfire 2>/dev/null || true
 ~/campfire/bin/campfire -version
 ```
 
-(For a bare executable, copy it to `~/campfire/bin/campfire` and do the
-last three lines.) Files downloaded in a browser are quarantined by
+Tell the user which version you installed.
+
+If the download fails, ask the user to download
+`campfire_<version>_darwin_arm64.tar.gz` and `SHA256SUMS` in a browser from
+https://github.com/nura-studios/campfire-workers/releases/latest, then
+continue from the `src=` line in the folder they saved them to (usually
+`~/Downloads`). Files downloaded in a browser are quarantined by
 Gatekeeper, which the `xattr` line clears; if macOS still blocks the binary,
 the user allows it under System Settings → Privacy & Security.
 
-If you can't find the binary, ask the user where they saved the skill
-download. Don't look for it online.
+Don't take the binary from anywhere else.
 
 ## 4. Set up the worker
 
@@ -233,7 +243,7 @@ MLX-Serve has to come up at login too, or the workers fail to boot with
 | Log | `tail -f ~/campfire/campfire.log`; worker: `~/campfire/data/workers/*.log`; MLX-Serve: `~/.mlx-serve/logs/` |
 | Models MLX-Serve has | `mlx-serve list`, or `curl -s http://127.0.0.1:11234/v1/models` |
 | Add a model | `mlx-serve pull <org/repo>` (or the app), then a new `workers:` entry and a line in the `mlx` group, then restart Campfire |
-| Update Campfire | install a newer binary over `bin/campfire` (step 3), then restart |
+| Update Campfire | download the latest release and install it over `bin/campfire` (step 3), then restart |
 | Update the worker | replace `~/campfire/worker-mlx-serve` with the newer source and run `uv sync --frozen` in it, then restart Campfire |
 | Update MLX-Serve | the app updates itself; `brew upgrade mlx-serve` for the command-line server |
 

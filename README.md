@@ -2,7 +2,8 @@
 
 Campfire runs AI models on your own GPUs and makes them available in
 Showcraft. This repo holds the Campfire configuration and a set of ready-made
-GPU workers. Each worker is a Docker image that serves one model.
+GPU workers. Each worker serves one model: as a Docker image on Linux and
+Windows, as a host process on macOS.
 
 | Worker | Model | Does |
 |---|---|---|
@@ -14,32 +15,166 @@ GPU workers. Each worker is a Docker image that serves one model.
 | [worker-mlx-serve](worker-mlx-serve/README.md) | FLUX.2, Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3 | macOS: any image or video model served by MLX-Serve, chosen by `MLX_SERVE_MODEL` |
 | [worker-hunyuanvideo-15](worker-hunyuanvideo-15/README.md) | HunyuanVideo 1.5 | Text/image-to-video at 480p or 720p; DiT in F16 or GGUF Q8_0 / Q6_K / Q4_K_M; `fast` 480p profile (LightX2V 4-step t2v, step-distilled i2v); optional 720p / 1080p super-resolution; SageAttention |
 
-This page walks you from a fresh clone to generating images in Showcraft with
-the Qwen-Image-2.1 worker. To have an AI agent (Claude Code, Codex) do the
-whole setup for you, picking workers that fit your GPU, use the
-[campfire-setup skill](skill/README.md). To build your own worker, see
-[README_WORKERS.md](README_WORKERS.md).
+The quickest way to set Campfire up is to let an AI agent do it with the
+[campfire-setup skill](#set-up-with-the-campfire-setup-skill-recommended).
+To set it up by hand, see [manual setup](#manual-setup-linux-and-windows);
+to build your own worker, see [README_WORKERS.md](README_WORKERS.md).
 
-## What you need
+## Set up with the campfire-setup skill (recommended)
 
-- A Linux machine (or WSL2) with an NVIDIA GPU. Qwen-Image-2.1 needs 24 GB
-  of VRAM or more.
-- Docker with the NVIDIA Container Toolkit, so containers can use the GPU
-  (`docker run --rm --gpus all ubuntu nvidia-smi` should list your GPU).
-  Podman works too; see the notes below.
-- About 31 GB of free disk for the Qwen-Image-2.1 weights, plus room for the
-  image.
-- A Showcraft account.
-- The Campfire server image, `nura-campfire:latest`. *TBD: where to get it.*
+[`skill/campfire-setup`](skill/README.md) is an agent skill that checks your
+machine (OS, GPU, memory, disk), proposes workers that fit it, asks for your
+Showcraft API key, then installs and starts everything.
 
-## 1. Clone this repo
+It works best in an agent that can run commands on the machine being set up
+(Claude Code, Codex CLI). In a chat app, the agent gives you each command
+and asks you to paste the output.
+
+First get this repo, which holds the skill and the worker sources:
 
 ```bash
 git clone git@github.com:nura-studios/campfire-workers.git
 cd campfire-workers
 ```
 
-## 2. Build the Qwen-Image-2.1 worker
+Then add the skill to your agent:
+
+- **Claude Code**
+
+  ```bash
+  mkdir -p ~/.claude/skills
+  cp -R skill/campfire-setup ~/.claude/skills/
+  ```
+
+  Or link it, to pick up updates from `git pull`:
+  `ln -s "$PWD/skill/campfire-setup" ~/.claude/skills/campfire-setup`.
+  Start a new Claude Code session afterwards.
+
+- **Claude apps (claude.ai, desktop)**: zip the directory and upload the zip
+  under Settings → Capabilities → Skills.
+
+  ```bash
+  (cd skill && zip -r campfire-setup.zip campfire-setup)
+  ```
+
+- **OpenAI Codex CLI**
+
+  ```bash
+  mkdir -p ~/.codex/skills
+  cp -R skill/campfire-setup ~/.codex/skills/
+  ```
+
+  Restart Codex; the skill is listed under `/skills`.
+
+- **ChatGPT**: upload the same `campfire-setup.zip` where your ChatGPT plan
+  lets you add skills.
+
+Then ask your agent:
+
+> Using this skill please set up campfire for me on this machine and connect it to showcraft
+
+Tell it where you cloned this repo when it asks for the worker sources.
+[skill/README.md](skill/README.md) has more on what the skill does and
+contains.
+
+## What you need
+
+On every platform: a Showcraft account, and free disk for the model weights
+(tens of GB per model; each worker's README gives its size).
+
+### Linux and Windows
+
+- An NVIDIA GPU. Qwen-Image-2.1 needs 24 GB of VRAM or more; each worker's
+  README lists its own needs.
+- **Docker or Podman.** Campfire and every worker run as containers.
+  - Linux: Docker Engine with the compose plugin, plus the NVIDIA Container
+    Toolkit so containers can use the GPU. Podman with its Docker-compatible
+    socket works too; see the notes in the manual setup below.
+  - Windows: WSL2 with Docker Desktop and its WSL integration turned on.
+    Docker Desktop passes the GPU through, so only the normal NVIDIA driver
+    on Windows is needed. Run every command on this page inside the WSL2
+    distro.
+- Check that containers see the GPU:
+  `docker run --rm --gpus all ubuntu nvidia-smi` should list it.
+
+### macOS
+
+- Apple Silicon, and macOS 26.2 or later.
+- **[`uv`](https://docs.astral.sh/uv/)**, which runs the workers, and
+  `ffmpeg` for the video models: `brew install uv ffmpeg`.
+- **[MLX-Serve](https://github.com/ddalcu/mlx-serve)**, the suggested way to
+  run models on a Mac. It downloads and runs the models (FLUX.2 klein,
+  Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3), and
+  [worker-mlx-serve](worker-mlx-serve/README.md) connects any of them to
+  Campfire, one worker entry per model.
+
+  ```bash
+  brew tap ddalcu/mlx-serve https://github.com/ddalcu/mlx-serve
+  brew trust ddalcu/mlx-serve
+  brew install --cask mlx-serve    # the app; `brew install mlx-serve` for only the command-line server
+  mlx-serve pull krea/Krea-2-Turbo
+  ```
+
+- The native Campfire binary, below.
+
+## Get the Campfire binary
+
+Download Campfire from this repo's
+[releases page](https://github.com/nura-studios/campfire-workers/releases/latest):
+
+| Platform | File |
+|---|---|
+| macOS (Apple Silicon) | `campfire_<version>_darwin_arm64.tar.gz` |
+| Linux x86-64 | `campfire_<version>_linux_amd64.tar.gz` |
+| Linux arm64 | `campfire_<version>_linux_arm64.tar.gz` |
+| Windows x86-64 | `campfire_<version>_windows_amd64.zip` |
+
+`SHA256SUMS` on the same page lists the checksums.
+
+On macOS, check, unpack and install it (shown for v0.1.1, with both files
+in `~/Downloads`):
+
+```bash
+cd ~/Downloads
+grep darwin_arm64 SHA256SUMS | shasum -a 256 -c -
+mkdir -p ~/campfire/bin
+tar -xzf campfire_0.1.1_darwin_arm64.tar.gz -C ~/campfire/bin --strip-components=1
+xattr -d com.apple.quarantine ~/campfire/bin/campfire 2>/dev/null || true
+~/campfire/bin/campfire -version
+```
+
+The `xattr` line clears the quarantine flag macOS puts on browser downloads.
+Run it with `~/campfire/bin/campfire -config campfire.yaml`. The skill
+writes that configuration for you; to write it by hand, start from
+[`campfire.macos.yaml`](skill/campfire-setup/assets/campfire.macos.yaml) and
+the [macOS setup notes](skill/campfire-setup/references/macos-setup.md).
+
+On Linux and Windows, Campfire runs from its Docker image instead; see the
+manual setup below.
+
+## Manual setup (Linux and Windows)
+
+These steps take you from a fresh clone to generating images in Showcraft
+with the Qwen-Image-2.1 worker, on a machine that meets the
+[Linux and Windows requirements](#linux-and-windows). About 31 GB of free
+disk is needed for the Qwen-Image-2.1 weights, plus room for the image.
+
+The `docker-compose.yaml` here runs the Campfire server as
+`nura-campfire:latest`, so give the published image that name:
+
+```bash
+docker pull ghcr.io/nura-studios/nura-campfire:latest
+docker tag ghcr.io/nura-studios/nura-campfire:latest nura-campfire:latest
+```
+
+### 1. Clone this repo
+
+```bash
+git clone git@github.com:nura-studios/campfire-workers.git
+cd campfire-workers
+```
+
+### 2. Build the Qwen-Image-2.1 worker
 
 ```bash
 docker buildx build --load -t worker-qwen-image-21:latest worker-qwen-image-21
@@ -56,13 +191,13 @@ result to itself.
 The other workers build the same way; check each one's README first, as some
 need extra steps (a Hugging Face token, a prebuilt kernel wheel).
 
-## 3. Get a Showcraft API key
+### 3. Get a Showcraft API key
 
 Campfire connects to Showcraft with an API key from your Showcraft account.
 In Showcraft, create a Local Models API key. It starts with `nu_live_`.
 *TBD: exact location in the Showcraft UI.*
 
-## 4. Configure Campfire
+### 4. Configure Campfire
 
 Copy the example configuration:
 
@@ -139,7 +274,7 @@ Then edit `campfire.yaml`:
 The comments in `campfire.example.yaml` explain the remaining settings,
 including how several workers share one GPU.
 
-## 5. Start Campfire
+### 5. Start Campfire
 
 ```bash
 docker compose up -d
@@ -157,7 +292,7 @@ weights. If the download takes longer than 20 minutes, raise
 To stop Campfire, run `docker compose down`. It stops the worker containers
 too.
 
-## 6. Generate in Showcraft
+### 6. Generate in Showcraft
 
 *TBD.* Once Campfire is connected, its models are available in Showcraft's
 model dropdowns, listed under the server name you chose in step 4 (here as

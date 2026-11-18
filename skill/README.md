@@ -16,12 +16,13 @@ installs everything:
   images, which it builds on the machine from the worker sources. On
   Windows the setup runs inside WSL2 with Docker Desktop.
 - **macOS (Apple Silicon):** the native `campfire` binary, with
-  `worker-mlx-serve` as a host process; both come with the skill download.
+  `worker-mlx-serve` as a host process. The skill downloads the binary from
+  this repo's [releases](https://github.com/nura-studios/campfire-workers/releases/latest);
+  the worker comes with the skill download.
   The models themselves (FLUX.2 klein, Krea 2, Qwen-Image, LTX, MiniMax-H3
   and others) run in [MLX-Serve](https://github.com/ddalcu/mlx-serve), which
   the skill installs and downloads the chosen models into.
 
-Campfire is prebuilt; the skill never builds it or looks for its source.
 Worker images are not published (they are samples, and each model's weights
 carry their own license), so the worker sources ship with the skill download
 and the user's machine builds them. The skill never clones a repository.

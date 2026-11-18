@@ -17,10 +17,12 @@ Two install modes:
 |---|---|---|
 | Linux with an NVIDIA GPU | Docker container `ghcr.io/nura-studios/nura-campfire:latest` | Docker containers, from images the user builds locally |
 | Windows with an NVIDIA GPU | the same Docker container, under Docker Desktop (WSL2 backend) | the same |
-| macOS, Apple Silicon | native `campfire` binary, downloaded with this skill | host processes (`source: command`), no Docker; the models run in MLX-Serve, which the user installs |
+| macOS, Apple Silicon | native `campfire` binary, downloaded from the `nura-studios/campfire-workers` GitHub releases | host processes (`source: command`), no Docker; the models run in MLX-Serve, which the user installs |
 
-Campfire itself is prebuilt: a published Docker image, or a binary that
-ships with the skill on macOS. Never build it from source. The workers are
+Campfire itself is prebuilt: a published Docker image, or on macOS a
+binary you download from the releases of the public
+`nura-studios/campfire-workers` GitHub repository. Never build it from
+source. The workers are
 samples whose images are not published, because the model weights carry
 their own licenses. Their sources ship with the skill download and the user
 builds them on their machine. Never pull a worker image from a registry or
