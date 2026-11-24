@@ -194,8 +194,8 @@ need extra steps (a Hugging Face token, a prebuilt kernel wheel).
 ### 3. Get a Showcraft API key
 
 Campfire connects to Showcraft with an API key from your Showcraft account.
-In Showcraft, create a Local Models API key. It starts with `nu_live_`.
-*TBD: exact location in the Showcraft UI.*
+In Showcraft, create a Local Models API key: open user settings, select
+"Model Servers", and then create a new Registration key.
 
 ### 4. Configure Campfire
 
@@ -220,6 +220,7 @@ Then edit `campfire.yaml`:
    ```yaml
    showcraft:
      api_key: nu_live_...
+     # url: https://showcraft.nurastudios.com # not required 
    ```
 
    You can set it in the environment instead, as
