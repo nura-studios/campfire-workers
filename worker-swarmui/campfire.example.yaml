@@ -1,0 +1,69 @@
+# Campfire on this machine, no Docker: each worker is a host process
+# (`source: command`) that forwards its jobs to SwarmUI on localhost.
+# The same file works on Windows, Linux and macOS.
+# Copy to campfire.yaml; paths are relative to this file.
+#
+#   campfire -config campfire.yaml
+#
+# One worker entry per SwarmUI model. They all run this same project;
+# SWARMUI_MODEL picks the model, and with it the options the worker offers.
+# Worker logs: tmp/campfire/workers/<instance>.log
+
+server:
+  name: campfire-swarmui
+  listen: ":8080"
+  data_dir: tmp/campfire
+  deployments_dir: tmp/campfire
+
+showcraft:
+  api_key: nu_live_....
+
+dashboard:
+  enabled: false
+
+workers:
+  swarm-flux-dev: &swarmui
+    source: command
+    dir: .
+    command: [uv, run, --frozen, campfire-cli, serve, -w, SwarmUIWorker]
+    meta_command: [uv, run, --frozen, campfire-cli, meta, -w, SwarmUIWorker]
+    env:
+      PYTHONUNBUFFERED: "1"            # so the worker log tails live
+      SWARMUI_MODEL: Flux/flux1-dev.safetensors   # as SwarmUI's Models tab names it, folder included
+      # SWARMUI_URL: http://127.0.0.1:7801
+      # SWARMUI_PROFILE: image         # only for a file the worker cannot place by name
+
+  # The same worker again, for other models: only env differs.
+  swarm-sdxl:
+    <<: *swarmui
+    env:
+      PYTHONUNBUFFERED: "1"
+      SWARMUI_MODEL: OfficialStableDiffusion/sd_xl_base_1.0.safetensors
+
+  swarm-wan-t2v:
+    <<: *swarmui
+    env:
+      PYTHONUNBUFFERED: "1"
+      SWARMUI_MODEL: wan2.1_t2v_1.3B_fp16.safetensors
+
+  # Wan 2.2 14B image-to-video comes as two files: the high-noise one is the
+  # model, the low-noise one takes over halfway.
+  swarm-wan22-i2v:
+    <<: *swarmui
+    env:
+      PYTHONUNBUFFERED: "1"
+      SWARMUI_MODEL: wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors
+      SWARMUI_SWAP_MODEL: wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors
+      # SWARMUI_BASE_MODEL: OfficialStableDiffusion/sd_xl_base_1.0.safetensors
+
+worker_groups:
+  # One GPU, one generation at a time: the workers share a single slot, so
+  # Campfire runs one of them at a time. SwarmUI swaps the models itself.
+  swarmui:
+    available_resource: 1.0
+    idle_seconds: 1800
+    workers:
+      swarm-flux-dev: {}
+      swarm-sdxl: {}
+      swarm-wan-t2v: {}
+      swarm-wan22-i2v: {}

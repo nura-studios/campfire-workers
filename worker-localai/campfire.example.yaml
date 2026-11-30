@@ -1,0 +1,59 @@
+# Campfire on this machine, no Docker: each worker is a host process
+# (`source: command`) that forwards its jobs to LocalAI on localhost.
+# The same file works on macOS, Linux and Windows.
+# Copy to campfire.yaml; paths are relative to this file.
+#
+#   campfire -config campfire.yaml
+#
+# One worker entry per LocalAI model. They all run this same project;
+# LOCALAI_MODEL picks the model, and with it the options the worker offers.
+# Worker logs: tmp/campfire/workers/<instance>.log
+
+server:
+  name: campfire-localai
+  listen: ":8081"              # not 8080: that is LocalAI's own default port
+  data_dir: tmp/campfire
+  deployments_dir: tmp/campfire
+
+showcraft:
+  api_key: nu_live_....
+
+dashboard:
+  enabled: false
+
+workers:
+  localai-flux2-klein: &localai
+    source: command
+    dir: .
+    command: [uv, run, --frozen, campfire-cli, serve, -w, LocalAIWorker]
+    meta_command: [uv, run, --frozen, campfire-cli, meta, -w, LocalAIWorker]
+    env:
+      PYTHONUNBUFFERED: "1"            # so the worker log tails live
+      LOCALAI_MODEL: flux.2-klein-4b   # the id in `curl -s localhost:8080/v1/models`
+      # LOCALAI_URL: http://127.0.0.1:8080
+      # LOCALAI_PROFILE: image         # only for an id the worker cannot place
+
+  # The same worker again, for other models: only env differs.
+  localai-z-image-turbo:
+    <<: *localai
+    env:
+      PYTHONUNBUFFERED: "1"
+      LOCALAI_MODEL: Z-Image-Turbo     # ids are case-sensitive
+
+  localai-wan-t2v:
+    <<: *localai
+    env:
+      PYTHONUNBUFFERED: "1"
+      LOCALAI_MODEL: wan-2.1-t2v-1.3b-ggml
+
+worker_groups:
+  # One GPU, one generation at a time: the workers share a single slot, so
+  # Campfire runs one of them at a time. Start LocalAI with
+  # LOCALAI_MAX_ACTIVE_BACKENDS=1 so it also keeps only one model loaded.
+  localai:
+    available_resource: 1.0
+    idle_seconds: 1800
+    workers:
+      localai-flux2-klein: {}
+      localai-z-image-turbo: {}
+      localai-wan-t2v: {}

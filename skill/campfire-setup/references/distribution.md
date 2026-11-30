@@ -54,7 +54,9 @@ needed). Release tags look like `release/v0.1.1`, and each release has:
 | `campfire_<version>_windows_amd64.zip` | Windows x86-64 |
 | `SHA256SUMS` | checksums of all of the above |
 
-Only the macOS setup uses a binary; Linux and Windows use the Docker image.
+Only the macOS setup uses a binary; Linux and Windows use the Docker image,
+except for a `worker-localai` or `worker-swarmui` setup, which uses the binary
+on every platform.
 Download the binary yourself, as `macos-setup.md` step 3 shows, and always
 check it against `SHA256SUMS`. The asset names carry the version, so read
 the asset URLs from the GitHub API
@@ -80,6 +82,8 @@ Each worker is a directory named after it, from the skill download:
 | `minimax-h3-sana` | `worker-minimax-h3-sana/` | Docker image `worker-minimax-h3-sana:latest` |
 | `mlx-<model>` (one entry per model) | `worker-mlx-serve/` | no image: a host process on macOS (`uv sync`) |
 | `minimax-h3-metal` | `worker-minimax-h3-metal/` | no image: a host process on macOS (`uv sync`) |
+| `localai-<model>` (one entry per model) | `worker-localai/` | no image: a host process on macOS, Linux and Windows (`uv sync`) |
+| `swarm-<model>` (one entry per model) | `worker-swarmui/` | no image: a host process on Windows, Linux and macOS (`uv sync`) |
 
 A Docker worker's directory has a `Dockerfile`, `pyproject.toml` and
 `src/`; a macOS worker's has `pyproject.toml`, `uv.lock` and `src/`. Each

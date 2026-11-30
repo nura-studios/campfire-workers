@@ -3,7 +3,8 @@
 Campfire runs AI models on your own GPUs and makes them available in
 Showcraft. This repo holds the Campfire configuration and a set of ready-made
 GPU workers. Each worker serves one model: as a Docker image on Linux and
-Windows, as a host process on macOS.
+Windows, as a host process on macOS. (worker-localai and worker-swarmui are the
+exceptions: host processes on all three, run by the native Campfire binary.)
 
 | Worker | Model | Does |
 |---|---|---|
@@ -13,6 +14,8 @@ Windows, as a host process on macOS.
 | [worker-minimax-h3](worker-minimax-h3/README.md) | MiniMax-H3 | Text/keyframe-to-video with audio, on ComfyUI's engine |
 | [worker-minimax-h3-sana](worker-minimax-h3-sana/README.md) | MiniMax-H3 (Sol-H3) | The same, ~80 s per clip on an RTX 5090: NVIDIA Sana's 8-step HyperFlow + FP8 + Sol-Attn runtime |
 | [worker-mlx-serve](worker-mlx-serve/README.md) | FLUX.2, Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3 | macOS: any image or video model served by MLX-Serve, chosen by `MLX_SERVE_MODEL` |
+| [worker-localai](worker-localai/README.md) | FLUX, Qwen-Image, Z-Image, SD 3.5, Wan, LTX-2, MiniMax-H3 | macOS, Linux, Windows: any image or video model served by [LocalAI](https://github.com/mudler/LocalAI), chosen by `LOCALAI_MODEL`; a host process, no Docker image |
+| [worker-swarmui](worker-swarmui/README.md) | FLUX, Qwen-Image, Z-Image, SD 3.5, SDXL, Chroma, Wan, HunyuanVideo, LTX, MiniMax-H3 | Windows, Linux, macOS: any image or video model served by [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI), chosen by `SWARMUI_MODEL`; a host process, no Docker image |
 | [worker-hunyuanvideo-15](worker-hunyuanvideo-15/README.md) | HunyuanVideo 1.5 | Text/image-to-video at 480p or 720p; DiT in F16 or GGUF Q8_0 / Q6_K / Q4_K_M; `fast` 480p profile (LightX2V 4-step t2v, step-distilled i2v); optional 720p / 1080p super-resolution; SageAttention |
 
 The quickest way to set Campfire up is to let an AI agent do it with the

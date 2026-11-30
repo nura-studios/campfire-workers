@@ -29,6 +29,8 @@ and keeps the weights: see the macOS section.) Disk figures below are weights; a
 | `minimax-h3-sana` | The same as minimax-h3, ~80 s per clip | Linux/Win | 32 GB, whole card | **Blackwell only** (sm_120 kernels), driver ≥ 580 | 46 GB minimum, 64 GB comfortable | ~150 GB download | optional | **MiniMax H3 Community Licence** |
 | `mlx-<model>` (`worker-mlx-serve`, one entry per model) | Image and video models served by MLX-Serve: FLUX.2 klein, Krea 2, Mage-Flow, Qwen-Image, MOSS-Image, LTX, MiniMax-H3 | macOS 26.2+, Apple Silicon | n/a (unified memory) | Metal, through MLX-Serve | depends on the model: see the macOS section | per model, in `~/.mlx-serve/models` | no | per model: check its Hugging Face page |
 | `minimax-h3-metal` | Text/keyframe/reference-to-video with audio (h3.c). Alternative to MLX-Serve, only on request | macOS, Apple Silicon | n/a (streams the model from SSD, ~2 GiB resident) | Metal | 32 GB+ unified recommended | ~40 GB+ (see h3.c) | no | **MiniMax H3 Community Licence** |
+| `localai-<model>` (`worker-localai`, one entry per model) | Image and video models served by LocalAI: FLUX, Qwen-Image, Z-Image, SD 3.5, Wan, LTX-2, MiniMax-H3. Only on request | macOS, Linux, Windows; a host process under the native Campfire binary, no Docker image | depends on the model | whatever LocalAI's backends support | depends on the model | per model, in LocalAI's models folder | no | per model: check its gallery entry |
+| `swarm-<model>` (`worker-swarmui`, one entry per model) | Image and video models served by SwarmUI: FLUX, Qwen-Image, Z-Image, SD 3.5, SDXL, Chroma, Wan, HunyuanVideo, LTX, MiniMax-H3. Only on request | Windows, Linux, macOS; a host process under the native Campfire binary, no Docker image | depends on the model | whatever SwarmUI's ComfyUI backend supports | depends on the model | per model, in SwarmUI's models folder | no | per model: check its source |
 
 `minimax-h3` and `minimax-h3-sana` serve the same model; pick one (sana is
 much faster on Blackwell; minimax-h3 is the fallback elsewhere).
@@ -184,6 +186,32 @@ first download (1200 s default; ~1 h for a 50 GB download at 15 MB/s).
 
 Under Podman instead of Docker, `gpus` is ignored; add
 `devices: [nvidia.com/gpu=all]` to the group's `docker:` section.
+
+## LocalAI workers (any platform, on request)
+
+`worker-localai` forwards jobs to a [LocalAI](https://github.com/mudler/LocalAI)
+server the user already runs, the way `worker-mlx-serve` does for MLX-Serve:
+one `workers:` entry per LocalAI model, all running the same project, with
+`LOCALAI_MODEL` selecting the model. It is a host process (`source: command`)
+on macOS, Linux and Windows, so it needs the native Campfire binary rather
+than the Docker image, including on Linux and Windows. Don't propose it by
+default; set it up when the user asks for LocalAI or already runs it. Its
+`README.md` has the prerequisites, the profiles, the port clash with
+Campfire (both default to 8080) and the LocalAI settings that keep one model
+loaded at a time; its `campfire.example.yaml` is the configuration to start
+from.
+
+## SwarmUI workers (any platform, on request)
+
+`worker-swarmui` is the same arrangement for a
+[SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI) server the user
+already runs: one `workers:` entry per SwarmUI model, with `SWARMUI_MODEL`
+selecting it, as a host process under the native Campfire binary. SwarmUI
+runs natively on Windows (LocalAI's image and video backends do not), so
+prefer it there when the user wants a native setup. Don't propose it by
+default. Its `README.md` has the prerequisites, the profiles and how
+image-to-video models are configured; its `campfire.example.yaml` is the
+configuration to start from.
 
 ## macOS workers: MLX-Serve
 
