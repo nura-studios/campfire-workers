@@ -1,7 +1,7 @@
 # Worker catalog
 
-The workers are samples that ship as source with the skill download
-(`distribution.md`). On Linux/Windows the user builds each one into a Docker
+The workers are samples whose sources are the `worker-*` directories of the
+public `campfire-workers` repository (`distribution.md`). On Linux/Windows the user builds each one into a Docker
 image on their machine; on macOS the workers run as host processes and the
 models run in MLX-Serve.
 Each worker's own `README.md` is the source of truth: read it before setting
@@ -336,8 +336,8 @@ the SSD. Prerequisites on the Mac:
   MiniMax-H3 weights downloaded, following **h3.c's own README** (read it;
   don't guess the build or download commands). Note the absolute paths of
   the built `h3` binary and the weights directory.
-- The Metal worker package from the skill download (see `distribution.md`),
-  unpacked to `~/campfire/worker-minimax-h3-metal`.
+- `worker-minimax-h3-metal/` from the `campfire-workers` checkout (see
+  `distribution.md`), copied to `~/campfire/worker-minimax-h3-metal`.
 
 ```yaml
 workers:

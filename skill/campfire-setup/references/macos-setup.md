@@ -20,7 +20,7 @@ Layout this creates:
   bin/campfire            the binary
   campfire.yaml           from assets/campfire.macos.yaml (holds the Showcraft key: chmod 600)
   data/                   state: sqlite, results, api_key, private link key, worker logs
-  worker-mlx-serve/       the worker project from the skill download
+  worker-mlx-serve/       the worker project, copied from the `campfire-workers` checkout
   campfire.log            when run under launchd
 ~/.mlx-serve/models/      MLX-Serve's own model folder (not under ~/campfire)
 ```
@@ -131,7 +131,7 @@ Don't take the binary from anywhere else.
 
 ## 4. Set up the worker
 
-1. Find `worker-mlx-serve/` in the skill download (`distribution.md`) and
+1. Find `worker-mlx-serve/` in the `campfire-workers` checkout (`distribution.md`) and
    copy it to `~/campfire/worker-mlx-serve`, so that
    `~/campfire/worker-mlx-serve/pyproject.toml` exists. Read its `README.md`.
 2. Install its Python environment once, so the first job doesn't wait for
@@ -244,7 +244,7 @@ MLX-Serve has to come up at login too, or the workers fail to boot with
 | Models MLX-Serve has | `mlx-serve list`, or `curl -s http://127.0.0.1:11234/v1/models` |
 | Add a model | `mlx-serve pull <org/repo>` (or the app), then a new `workers:` entry and a line in the `mlx` group, then restart Campfire |
 | Update Campfire | download the latest release and install it over `bin/campfire` (step 3), then restart |
-| Update the worker | replace `~/campfire/worker-mlx-serve` with the newer source and run `uv sync --frozen` in it, then restart Campfire |
+| Update the worker | `git pull` the `campfire-workers` checkout, copy `worker-mlx-serve/` over `~/campfire/worker-mlx-serve` and run `uv sync --frozen` in it, then restart Campfire |
 | Update MLX-Serve | the app updates itself; `brew upgrade mlx-serve` for the command-line server |
 
 Without launchd: start it in the foreground as above (or in a `tmux`
@@ -268,8 +268,8 @@ and 6 above are the same; instead of steps 2 and 4:
 
 1. Xcode command line tools (`xcode-select --install`), for `git` and the
    compiler h3.c needs.
-2. Find the Metal worker package from the skill download (`distribution.md`)
-   and copy or unpack it to `~/campfire/worker-minimax-h3-metal`, so that
+2. Find `worker-minimax-h3-metal/` in the `campfire-workers` checkout
+   (`distribution.md`) and copy it to `~/campfire/worker-minimax-h3-metal`, so that
    `~/campfire/worker-minimax-h3-metal/pyproject.toml` exists.
 3. Clone https://github.com/antirez/h3.c (public) into `~/campfire/h3.c`,
    then read its README and follow it to build `h3` and download the

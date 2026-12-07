@@ -18,14 +18,14 @@ installs everything:
 - **macOS (Apple Silicon):** the native `campfire` binary, with
   `worker-mlx-serve` as a host process. The skill downloads the binary from
   this repo's [releases](https://github.com/nura-studios/campfire-workers/releases/latest);
-  the worker comes with the skill download.
+  the worker comes from this repo.
   The models themselves (FLUX.2 klein, Krea 2, Qwen-Image, LTX, MiniMax-H3
   and others) run in [MLX-Serve](https://github.com/ddalcu/mlx-serve), which
   the skill installs and downloads the chosen models into.
 
 Worker images are not published (they are samples, and each model's weights
-carry their own license), so the worker sources ship with the skill download
-and the user's machine builds them. The skill never clones a repository.
+carry their own license), so the user's machine builds them from the
+`worker-*` directories of this repo.
 [`references/distribution.md`](campfire-setup/references/distribution.md)
 is the one place that says where each artifact comes from.
 
@@ -98,4 +98,4 @@ campfire-setup/
 
 When a worker is added to this repo or its requirements change, update
 `references/workers.md` so the skill can propose it, and
-`references/distribution.md` once its source ships with the skill download.
+the source table in `references/distribution.md`.

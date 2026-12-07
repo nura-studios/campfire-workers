@@ -36,7 +36,7 @@ and asks you to paste the output.
 First get this repo, which holds the skill and the worker sources:
 
 ```bash
-git clone git@github.com:nura-studios/campfire-workers.git
+git clone https://github.com/nura-studios/campfire-workers.git
 cd campfire-workers
 ```
 
@@ -173,7 +173,7 @@ docker tag ghcr.io/nura-studios/nura-campfire:latest nura-campfire:latest
 ### 1. Clone this repo
 
 ```bash
-git clone git@github.com:nura-studios/campfire-workers.git
+git clone https://github.com/nura-studios/campfire-workers.git
 cd campfire-workers
 ```
 

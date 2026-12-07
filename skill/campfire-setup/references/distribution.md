@@ -3,35 +3,49 @@
 This file is the only place that says where artifacts live. Update it here
 when the distribution changes.
 
+Everything comes from one public GitHub repository,
+https://github.com/nura-studios/campfire-workers. This skill lives in it,
+at `skill/campfire-setup/`.
+
 - **Campfire itself is prebuilt.** It is a published Docker image on
-  Linux/Windows and, on macOS, a binary downloaded from the releases of the
-  public `nura-studios/campfire-workers` repository on GitHub. Never build
-  Campfire from source and never look for its source.
-- **Workers are samples that the user builds.** Their sources ship with
-  the skill download. Worker images are not published, because each model's
-  weights have their own license: the user builds the image on their own
-  machine, and the worker downloads the weights itself on first boot. Never
-  try to pull a worker image from a registry, and never clone a repository
-  to get worker sources.
+  Linux/Windows and, on macOS, a binary downloaded from the releases of
+  `nura-studios/campfire-workers`. Never build Campfire from source and
+  never look for its source.
+- **Workers are samples that the user builds.** Their sources are the
+  `worker-*` directories at the top of the same repository. Worker images
+  are not published, because each model's weights have their own license:
+  the user builds the image on their own machine, and the worker downloads
+  the weights itself on first boot. Never try to pull a worker image from a
+  registry.
 
 If something below can't be found, stop and tell the user what is missing
 and where you looked. Don't guess other locations or search online: the
 only download locations are the ones this file names.
 
-## Finding the skill download
+## Finding the worker sources
 
-The worker sources come with the skill download. (The Campfire binary does
-not: see the next section.) Look for them, in this order:
+Look for a checkout of `campfire-workers`, in this order:
 
-1. inside this skill's directory and its parent directory, including
-   subdirectories such as `workers/`, `dist/` or `bin/`,
-2. in `~/Downloads` (on Windows also the Windows Downloads folder, which is
-   `/mnt/c/Users/<name>/Downloads` from WSL),
-3. otherwise ask the user where they saved the download.
+1. this skill's own repository: the skill directory is
+   `<checkout>/skill/campfire-setup`, so the worker sources are two levels
+   up (`../../worker-*`; resolve a symlinked skill directory first);
+2. a checkout the user already has: ask where they cloned the repository;
+3. otherwise, with the user's OK, clone it:
 
-Archives (`.zip`, `.tar.gz`) may need unpacking first. Confirm with the user
-before using what you found, especially if there are several versions;
-prefer the newest.
+   ```bash
+   git clone https://github.com/nura-studios/campfire-workers.git ~/campfire/campfire-workers
+   ```
+
+   Without `git`, download and unpack the source archive instead:
+
+   ```bash
+   mkdir -p ~/campfire/campfire-workers
+   curl -fsSL https://github.com/nura-studios/campfire-workers/archive/refs/heads/main.tar.gz \
+     | tar -xz -C ~/campfire/campfire-workers --strip-components=1
+   ```
+
+If a checkout already exists, offer to `git pull` it. Don't take worker
+sources from any other repository.
 
 ## Campfire
 
@@ -43,8 +57,7 @@ prefer the newest.
 ### The binary releases
 
 The binaries are assets of the latest release at
-https://github.com/nura-studios/campfire-workers/releases/latest (public; no login
-needed). Release tags look like `release/v0.1.1`, and each release has:
+https://github.com/nura-studios/campfire-workers/releases/latest. Release tags look like `release/v0.1.1`, and each release has:
 
 | Asset | For |
 |---|---|
@@ -71,7 +84,7 @@ when it is newer.
 
 ## Worker sources
 
-Each worker is a directory named after it, from the skill download:
+Each worker is a top-level directory of the repository, named after it:
 
 | Worker (`workers:` key) | Source directory | Built as |
 |---|---|---|
@@ -80,6 +93,7 @@ Each worker is a directory named after it, from the skill download:
 | `ltx25` | `worker-ltx25/` | Docker image `worker-ltx25:latest` |
 | `minimax-h3` | `worker-minimax-h3/` | Docker image `worker-minimax-h3:latest` |
 | `minimax-h3-sana` | `worker-minimax-h3-sana/` | Docker image `worker-minimax-h3-sana:latest` |
+| `hunyuanvideo-15` | `worker-hunyuanvideo-15/` | Docker image `worker-hunyuanvideo-15:latest` |
 | `mlx-<model>` (one entry per model) | `worker-mlx-serve/` | no image: a host process on macOS (`uv sync`) |
 | `minimax-h3-metal` | `worker-minimax-h3-metal/` | no image: a host process on macOS (`uv sync`) |
 | `localai-<model>` (one entry per model) | `worker-localai/` | no image: a host process on macOS, Linux and Windows (`uv sync`) |
@@ -92,12 +106,12 @@ truth for build prerequisites, environment variables and memory needs, and
 it overrides `workers.md` if they disagree.
 
 Copy the chosen worker directories to `~/campfire/workers-src/` (macOS:
-`~/campfire/worker-mlx-serve`), so the setup doesn't depend on the download
-folder staying where it is.
+`~/campfire/worker-mlx-serve`), so the setup doesn't depend on the checkout
+staying where it is.
 
 ## Third-party software on macOS
 
-These are public projects, not part of the skill download:
+These are public third-party projects, not part of `campfire-workers`:
 
 - **MLX-Serve** (https://github.com/ddalcu/mlx-serve), which runs the models
   for `worker-mlx-serve`: installed with Homebrew or its DMG, as

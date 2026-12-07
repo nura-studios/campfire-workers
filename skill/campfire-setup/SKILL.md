@@ -21,12 +21,13 @@ Two install modes:
 
 Campfire itself is prebuilt: a published Docker image, or on macOS a
 binary you download from the releases of the public
-`nura-studios/campfire-workers` GitHub repository. Never build it from
+`nura-studios/campfire-workers` GitHub repository
+(https://github.com/nura-studios/campfire-workers). Never build it from
 source. The workers are
 samples whose images are not published, because the model weights carry
-their own licenses. Their sources ship with the skill download and the user
-builds them on their machine. Never pull a worker image from a registry or
-clone a repository. On macOS the worker forwards jobs to MLX-Serve, a public
+their own licenses. Their sources are the `worker-*` directories of that
+same repository, which this skill is part of, and the user builds them on
+their machine. Never pull a worker image from a registry. On macOS the worker forwards jobs to MLX-Serve, a public
 third-party app that downloads and runs the models. `references/distribution.md` says where every artifact
 comes from. This skill doesn't write new workers.
 
@@ -91,7 +92,7 @@ rules for picking settings. Build a proposal from the detected hardware:
    On a Mac the choice is between MLX-Serve models rather than workers:
    follow "Choosing models" in that file, starting from the models
    MLX-Serve already has.
-4. Find the worker sources in the skill download (see
+4. Find the worker sources in a checkout of `campfire-workers` (see
    `references/distribution.md`) and leave out any worker whose source isn't
    there. Read each remaining worker's `README.md`: it overrides
    `references/workers.md` where they disagree.

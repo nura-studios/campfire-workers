@@ -2,8 +2,8 @@
 
 Campfire runs as the container `ghcr.io/nura-studios/nura-campfire:latest`
 and starts each worker as its own container, through the Docker socket.
-Workers are Docker images the user builds from the worker sources that
-ship with the skill (`distribution.md`).
+Workers are Docker images the user builds from the worker sources in the
+`campfire-workers` repository (`distribution.md`).
 
 Layout this creates:
 
@@ -13,7 +13,7 @@ Layout this creates:
   campfire.yaml           from assets/campfire.docker.yaml (may hold HF_TOKEN: chmod 600)
   .env                    CAMPFIRE_SHOWCRAFT_API_KEY, CAMPFIRE_WORKERS (chmod 600)
   workers/                deployments dir (empty; required by the server, unused here)
-  workers-src/            the chosen worker sources, copied from the skill download
+  workers-src/            the chosen worker sources, copied from the checkout
 ```
 
 ## 1. Prerequisites
@@ -74,7 +74,7 @@ docker pull ghcr.io/nura-studios/nura-campfire:latest
 ```
 
 The workers are not published: build each chosen one from its source
-directory in the skill download (`distribution.md` says where to find it).
+directory in the `campfire-workers` checkout (`distribution.md` says where to find it).
 Copy the chosen directories to `~/campfire/workers-src/` first (on Windows,
 into the WSL filesystem: builds from `/mnt/c/...` are much slower). Read
 each worker's `README.md` for anything its build needs beyond Docker.
@@ -151,7 +151,7 @@ networking). The API key for operator endpoints:
 | Log | `docker compose logs -f campfire`; a worker: `docker logs -f campfire-gpu0-<worker>-0` |
 | Apply a `campfire.yaml` change | `docker compose restart campfire` |
 | Update Campfire | `docker compose pull && docker compose up -d` |
-| Update a worker | replace its directory in `workers-src/` with the newer source, then rebuild with the same tag (`docker buildx build --load -t worker-<name>:latest worker-<name>`); Campfire picks the new image up within seconds and rolls the worker onto it, no restart |
+| Update a worker | `git pull` the `campfire-workers` checkout and copy the worker's directory over the one in `workers-src/`, then rebuild with the same tag (`docker buildx build --load -t worker-<name>:latest worker-<name>`); Campfire picks the new image up within seconds and rolls the worker onto it, no restart |
 | Disk used by weights | `docker system df -v` (the `hf-cache` volume) |
 
 On Windows, Docker Desktop must be running for Campfire to run; with
