@@ -75,7 +75,8 @@ docker pull ghcr.io/nura-studios/nura-campfire:latest
 
 The workers are not published: build each chosen one from its source
 directory in the `campfire-workers` checkout (`distribution.md` says where to find it).
-Copy the chosen directories to `~/campfire/workers-src/` first (on Windows,
+Copy the chosen directories to `~/campfire/workers-src/` first, without
+their `.venv` (see "Copying a worker" in `distribution.md`; on Windows,
 into the WSL filesystem: builds from `/mnt/c/...` are much slower). Read
 each worker's `README.md` for anything its build needs beyond Docker.
 

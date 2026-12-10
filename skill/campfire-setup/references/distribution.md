@@ -109,6 +109,22 @@ Copy the chosen worker directories to `~/campfire/workers-src/` (macOS:
 `~/campfire/worker-mlx-serve`), so the setup doesn't depend on the checkout
 staying where it is.
 
+### Copying a worker
+
+Leave out the checkout's `.venv` (and `__pycache__`, `.pytest_cache`) when copying: a
+checkout that has been used for development has one, and a copied `.venv`
+keeps pointing at the checkout. `uv sync` in the copy then keeps those
+scripts, so the worker still runs the checkout's Python and breaks when the
+checkout moves. Copy with `rsync`, which macOS, Linux and WSL have:
+
+```bash
+rsync -a --exclude .venv --exclude __pycache__ --exclude .pytest_cache <checkout>/worker-<name>/ <destination>/
+```
+
+If a copy already has a `.venv` from the checkout (its
+`.venv/bin/campfire-cli` starts with a `#!` line naming the checkout),
+delete the copy's `.venv` and run `uv sync --frozen` again.
+
 ## Third-party software on macOS
 
 These are public third-party projects, not part of `campfire-workers`:

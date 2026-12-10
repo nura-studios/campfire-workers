@@ -7,7 +7,7 @@ server:
   name: __SERVER_NAME__             # how this machine and its models are listed in Showcraft
   listen: ":8080"
   data_dir: data                    # sqlite, results, api_key, worker logs (data/workers/)
-  deployments_dir: data/deployments # unused by command workers
+  deployments_dir: data/deployments # unused by command workers, but must exist: mkdir -p data/deployments
 
 networking:
   listen: true                      # API on 127.0.0.1 only

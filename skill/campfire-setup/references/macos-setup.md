@@ -20,6 +20,7 @@ Layout this creates:
   bin/campfire            the binary
   campfire.yaml           from assets/campfire.macos.yaml (holds the Showcraft key: chmod 600)
   data/                   state: sqlite, results, api_key, private link key, worker logs
+  data/deployments/       empty; Campfire refuses to start without it (step 5)
   worker-mlx-serve/       the worker project, copied from the `campfire-workers` checkout
   campfire.log            when run under launchd
 ~/.mlx-serve/models/      MLX-Serve's own model folder (not under ~/campfire)
@@ -132,8 +133,13 @@ Don't take the binary from anywhere else.
 ## 4. Set up the worker
 
 1. Find `worker-mlx-serve/` in the `campfire-workers` checkout (`distribution.md`) and
-   copy it to `~/campfire/worker-mlx-serve`, so that
+   copy it to `~/campfire/worker-mlx-serve` without the checkout's own
+   `.venv` (see "Copying a worker" in `distribution.md`), so that
    `~/campfire/worker-mlx-serve/pyproject.toml` exists. Read its `README.md`.
+
+   ```bash
+   rsync -a --exclude .venv --exclude __pycache__ --exclude .pytest_cache <checkout>/worker-mlx-serve/ ~/campfire/worker-mlx-serve/
+   ```
 2. Install its Python environment once, so the first job doesn't wait for
    it: `cd ~/campfire/worker-mlx-serve && uv sync --frozen`
 3. For each chosen model, check that the worker can place it (prints a JSON
@@ -162,6 +168,14 @@ Write `~/campfire/campfire.yaml` from `assets/campfire.macos.yaml`:
   prewarm.
 
 Then `chmod 600 ~/campfire/campfire.yaml` and validate it parses as YAML.
+
+Create the deployments folder the config names. Command workers don't use
+it, but Campfire stops at startup with `read deployments dir: … no such
+file or directory` when it is missing:
+
+```bash
+mkdir -p ~/campfire/data/deployments
+```
 
 ## 6. Start
 
@@ -244,7 +258,7 @@ MLX-Serve has to come up at login too, or the workers fail to boot with
 | Models MLX-Serve has | `mlx-serve list`, or `curl -s http://127.0.0.1:11234/v1/models` |
 | Add a model | `mlx-serve pull <org/repo>` (or the app), then a new `workers:` entry and a line in the `mlx` group, then restart Campfire |
 | Update Campfire | download the latest release and install it over `bin/campfire` (step 3), then restart |
-| Update the worker | `git pull` the `campfire-workers` checkout, copy `worker-mlx-serve/` over `~/campfire/worker-mlx-serve` and run `uv sync --frozen` in it, then restart Campfire |
+| Update the worker | `git pull` the `campfire-workers` checkout, copy `worker-mlx-serve/` over `~/campfire/worker-mlx-serve` without `.venv` (the `rsync` line in step 4) and run `uv sync --frozen` in it, then restart Campfire |
 | Update MLX-Serve | the app updates itself; `brew upgrade mlx-serve` for the command-line server |
 
 Without launchd: start it in the foreground as above (or in a `tmux`
@@ -269,7 +283,9 @@ and 6 above are the same; instead of steps 2 and 4:
 1. Xcode command line tools (`xcode-select --install`), for `git` and the
    compiler h3.c needs.
 2. Find `worker-minimax-h3-metal/` in the `campfire-workers` checkout
-   (`distribution.md`) and copy it to `~/campfire/worker-minimax-h3-metal`, so that
+   (`distribution.md`) and copy it to `~/campfire/worker-minimax-h3-metal`
+   without `.venv`, as in step 4 (`rsync -a --exclude .venv --exclude
+   __pycache__ …`), so that
    `~/campfire/worker-minimax-h3-metal/pyproject.toml` exists.
 3. Clone https://github.com/antirez/h3.c (public) into `~/campfire/h3.c`,
    then read its README and follow it to build `h3` and download the
