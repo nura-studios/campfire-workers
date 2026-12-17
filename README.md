@@ -82,7 +82,7 @@ contains.
 
 ## What you need
 
-On every platform: a Showcraft account, and free disk for the model weights
+On every platform: a paid Showcraft account, and free disk for the model weights
 (tens of GB per model; each worker's README gives its size).
 
 ### Linux and Windows
@@ -298,10 +298,21 @@ too.
 
 ### 6. Generate in Showcraft
 
-*TBD.* Once Campfire is connected, its models are available in Showcraft's
-model dropdowns, listed under the server name you chose in step 4 (here as
-**Qwen Image 2.1**). Pick it and generate as you would with any other model;
-the job runs on your GPU.
+Campfire works with paid Showcraft accounts only. On a free account, the
+Model Servers page says the account can have 0 model servers.
+
+1. **Check the connection.** In Showcraft, open user settings and select
+   "Model Servers". Your server is listed there, under the name you chose in
+   step 4, and shown as online.
+2. **Pick your model.** In any generation panel, open the model selection.
+   Your models are listed under your server name; here, **Qwen Image 2.1**
+   under `my-workstation`.
+3. **Generate.** Run the job as you would with a cloud model. It renders on
+   your GPU, at no token cost, and the result appears in Showcraft just like
+   a cloud render.
+
+The first job on a worker waits while it downloads its weights (about 31 GB
+for Qwen-Image-2.1), as described in step 5. Later starts reuse the weights.
 
 ## Updating a worker
 
